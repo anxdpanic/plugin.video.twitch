@@ -19,6 +19,7 @@ from . import items, model
 RAIL = 100  # control ids in resources/tv/twitch-tv.xml
 ROWS = (200, 201)  # the focused row, and the peek at the next
 MORE_AT = 6  # load more of a row once the focus is this close to its end
+STALE_AFTER = pages.PAGE_TTL  # seconds: a screen older than this is loaded again when it comes back into view
 
 ACTION_LEFT, ACTION_RIGHT, ACTION_UP, ACTION_DOWN = 1, 2, 3, 4
 ACTION_BACK = (9, 10, 92)  # parent dir, previous menu, back
@@ -129,9 +130,11 @@ class TVWindow(xbmcgui.WindowXML):
         self._guarded(self._open_entry, next(e for e in self.entries if e['id'] == start))
 
     def _restore(self):
-        """Show again what was shown before Kodi rebuilt the window."""
+        """Show again what was shown before Kodi rebuilt the window (after playback, say), loaded again when
+        it has gone stale meanwhile."""
         self._fill_rail()
-        self._show_rows()
+        if not self._refresh_if_stale():
+            self._show_rows()
         if not self.screen.rows:
             self.setFocusId(RAIL)  # the layout focuses the rows, and an empty page has none
 
@@ -232,17 +235,29 @@ class TVWindow(xbmcgui.WindowXML):
             if hasattr(screen, 'refresh'):  # the search screen: a search just made goes to the top
                 screen.refresh()
             self.top = min(screen.top, max(len(screen.rows) - 1, 0))
-            self._show_rows()
+            if not self._refresh_if_stale():
+                self._show_rows()
         else:
             self.setFocusId(RAIL)
 
     def _reload(self):
-        """Load the shown screen again (the page cache was cleared), keeping the focused row where it can."""
-        fresh = _screen(self.screen.desc).open()
+        """Load the shown screen again, keeping the focused row and tiles where they can be; True when done."""
+        old = self.screen
+        fresh = _screen(old.desc)
+        self._open(fresh)
+        self.top = fresh.take_focus_from(old, self.top)
         fresh.ensure(self.top)
         self.stack[-1] = fresh
-        self.top = min(self.top, max(len(fresh.rows) - 1, 0))
         self._show_rows()
+        return True
+
+    def _refresh_if_stale(self):
+        """Load the shown screen again when it is older than STALE_AFTER; True when it was (and shown). When
+        Twitch can't be reached, the old copy stays (and the caller shows it)."""
+        if not self.screen.stale(STALE_AFTER):
+            return False
+        kodi.log('TV interface: loading %s again, it is older than %d s' % (self.screen.desc.get('page'), STALE_AFTER))
+        return bool(self._guarded(self._reload))
 
     # The rows
     def _fill_row(self, slot, control_id):
