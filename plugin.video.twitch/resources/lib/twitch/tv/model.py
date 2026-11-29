@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 plugin.video.twitch
 """What the TV interface shows, as rows: no Kodi calls here, so it can be tested on its own."""
+import time
+
 GRID_COLUMNS = 4  # tiles per row when a page is a single list (categories, a "see all")
 LOOKAHEAD = 2  # rows kept loaded below the focused one
 
@@ -24,11 +26,13 @@ class Screen:
     on to the right as the focus nears its end; a page that is a single list is cut into rows of GRID_COLUMNS
     tiles and loads more of the list as the focus nears the last row."""
 
-    def __init__(self, desc, load, more):
+    def __init__(self, desc, load, more, clock=time.time):
         """`desc` is the page's description; `load` and `more` are pages.load and pages.more."""
         self.desc = desc
         self._load = load
         self._more = more
+        self._clock = clock
+        self.opened_at = 0.0
         self.title = ''
         self.rows = []
         self.header = None
@@ -39,6 +43,7 @@ class Screen:
     def open(self):
         """Load the page and make its rows; returns the screen."""
         page = self._load(self.desc)
+        self.opened_at = self._clock()
         self.title = page['title']
         self.header = page['header']
         self.message = page['message']
@@ -50,6 +55,40 @@ class Screen:
         else:
             self.rows = [Row(s['title'], list(s['items']), s, s['cursor'], avatars=s['avatars']) for s in shelves]
         return self
+
+    def stale(self, max_age):
+        """Whether what Twitch said for the screen is older than `max_age` seconds (viewer counts, who is
+        live and the previews have moved on since)."""
+        return self._clock() - self.opened_at > max_age
+
+    def _matching_row(self, old_row, old_index):
+        """The row of this screen that shows what `old_row` of an earlier copy showed: the shelf of the same
+        title, or for a single list (rows cut without titles) the row at the same place."""
+        if not self.grid:
+            return next((i for i, row in enumerate(self.rows) if row.title == old_row.title), None)
+        return old_index if old_index < len(self.rows) else None
+
+    @staticmethod
+    def _carry_tile(old_row, row):
+        """Focus the tile of the item the old row had focused, or the same place when it is gone."""
+        focused = old_row.items[old_row.pos]['id'] if 0 <= old_row.pos < len(old_row.items) else None
+        ids = [item['id'] for item in row.items]
+        row.pos = ids.index(focused) if focused in ids else min(old_row.pos, max(len(row.items) - 1, 0))
+
+    def take_focus_from(self, old, old_top):
+        """After loading a screen again: carry over the focused tile of each row from the copy it replaces,
+        and return the row to focus (the old focused row's match, or the same place)."""
+        top = None
+        for index, old_row in enumerate(old.rows):
+            match = self._matching_row(old_row, index)
+            if match is None:
+                continue
+            self._carry_tile(old_row, self.rows[match])
+            if index == old_top:
+                top = match
+        if top is None:
+            top = old_top
+        return min(top, max(len(self.rows) - 1, 0))
 
     def can_grow(self):
         """Whether the screen can get more rows (only a single list can: shelves grow to the right)."""
@@ -118,6 +157,10 @@ class LocalScreen(Screen):
         return self
 
     refresh = open
+
+    def stale(self, max_age):
+        """Never: it is built afresh each time it comes back (refresh)."""
+        return False
 
     def can_grow(self):
         return False

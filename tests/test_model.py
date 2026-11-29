@@ -54,3 +54,69 @@ def test_local_screen_builds_again_on_refresh():
     screen = model.LocalScreen('Search', lambda: calls.append(1) or [model.Row('R', [])]).open()
     screen.refresh()
     assert len(calls) == 2 and screen.title == 'Search'
+
+
+class Clock:
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+
+def test_screen_goes_stale_after_max_age():
+    clock = Clock()
+    screen = model.Screen({'page': 'home'}, lambda desc: page([shelf('A', items(0, 2))]), None, clock).open()
+    clock.now += 119
+    assert not screen.stale(120)
+    clock.now += 2
+    assert screen.stale(120)
+
+
+def test_search_screen_is_never_stale():
+    assert not model.LocalScreen('Search', lambda: []).open().stale(0)
+
+
+def live(ids):
+    return [{'id': i, 'kind': 'live'} for i in ids]
+
+
+def test_reloaded_shelves_keep_the_focused_row_and_tile():
+    old = model.Screen({'page': 'home'}, lambda desc: page([shelf('Following', live('abc')),
+                                                            shelf('Top', live('xyz'))]), None).open()
+    old.rows[1].pos = 2  # on 'z' in Top
+    old.rows[0].pos = 1  # on 'b' in Following
+    # Now a channel went offline (Following lost 'a') and Top was reordered.
+    fresh = model.Screen({'page': 'home'}, lambda desc: page([shelf('Following', live('bc')),
+                                                              shelf('Top', live('zxy'))]), None).open()
+    assert fresh.take_focus_from(old, 1) == 1
+    assert fresh.rows[0].pos == 0  # 'b' moved left
+    assert fresh.rows[1].pos == 0  # 'z' moved to the front
+
+
+def test_focused_row_found_by_title_when_rows_shift():
+    old = model.Screen({'page': 'home'}, lambda desc: page([shelf('Following', live('ab')),
+                                                            shelf('Top', live('xy'))]), None).open()
+    old.rows[1].pos = 1
+    fresh = model.Screen({'page': 'home'}, lambda desc: page([shelf('Top', live('xy')),
+                                                              shelf('Categories', live('pq'))]), None).open()
+    assert fresh.take_focus_from(old, 1) == 0  # Top is first now
+    assert fresh.rows[0].pos == 1
+
+
+def test_gone_tile_keeps_its_place():
+    old = model.Screen({'page': 'home'}, lambda desc: page([shelf('Following', live('abc')),
+                                                            shelf('Top', live('x'))]), None).open()
+    old.rows[0].pos = 2
+    fresh = model.Screen({'page': 'home'}, lambda desc: page([shelf('Following', live('ab')),
+                                                              shelf('Top', live('x'))]), None).open()
+    fresh.take_focus_from(old, 0)
+    assert fresh.rows[0].pos == 1  # 'c' went offline: the last tile, not past the end
+
+
+def test_grid_rows_carry_by_place():
+    old = model.Screen({'page': 'categories'}, lambda desc: page([shelf('Top', items(0, 8))]), None).open()
+    old.rows[1].pos = 3
+    fresh = model.Screen({'page': 'categories'}, lambda desc: page([shelf('Top', items(0, 8))]), None).open()
+    assert fresh.take_focus_from(old, 1) == 1
+    assert fresh.rows[1].pos == 3
