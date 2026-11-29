@@ -12,7 +12,22 @@ import xbmc
 import xbmcgui
 import xbmcplugin
 
-from . import auth, compat, describe, follows, gql, http, kodi, pages, playback, players, quality, signin, subscribe
+from . import (
+    auth,
+    compat,
+    describe,
+    follows,
+    gql,
+    http,
+    kodi,
+    livewatch,
+    pages,
+    playback,
+    players,
+    quality,
+    signin,
+    subscribe,
+)
 
 BASE = 'plugin://%s/' % kodi.ADDON_ID
 INLINE_MAX = 1  # a shelf this short is shown in place, not as a folder (a channel's "Live now")
@@ -405,6 +420,8 @@ class Plugin:
         except quality.Cancelled:
             xbmcplugin.setResolvedUrl(self.handle, False, xbmcgui.ListItem(offscreen=True))
             return
+        if 'live' in self.params:  # the service stops it when the broadcaster ends the stream
+            livewatch.announce(self.params['live'], self.params['live'])
         xbmcplugin.setResolvedUrl(self.handle, True, li)
         if self.params.get('t') and 'video' in self.params:
             players.start_at(self.params['video'], float(self.params['t']))

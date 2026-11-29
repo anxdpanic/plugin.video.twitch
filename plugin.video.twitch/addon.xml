@@ -12,6 +12,7 @@
     <extension point="xbmc.python.script" library="tv.py">
         <provides>executable</provides>
     </extension>
+    <extension point="xbmc.service" library="service.py"/>
     <extension point="xbmc.addon.metadata">
         <summary lang="en_GB">Watch Twitch with a TV layout</summary>
         <description lang="en_GB">Watch live channels, past broadcasts and clips from Twitch, in Kodi's own folders or in a full-screen TV interface. Sign in with a code at twitch.tv/activate to see the channels you follow; Turbo and subscriber benefits come with the sign-in.</description>

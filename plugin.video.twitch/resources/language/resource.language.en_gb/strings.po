@@ -362,6 +362,10 @@ msgctxt "#30114"
 msgid "InputStream FFmpeg Direct is installed but turned off. Turn it on? If not, InputStream Adaptive plays this."
 msgstr ""
 
+msgctxt "#30115"
+msgid "%s's stream has ended."
+msgstr ""
+
 msgctxt "#30120"
 msgid "Play (choose quality)"
 msgstr ""
