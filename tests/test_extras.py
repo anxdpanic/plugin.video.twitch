@@ -65,7 +65,8 @@ def test_stream_facts():
 def test_play_from_start_plays_the_recording(monkeypatch):
     monkeypatch.setattr(gql, 'query', lambda text, variables=None, anonymous=False: {'user': {
         'stream': {'id': '1'}, 'videos': {'edges': [{'node': {'id': '99', 'status': 'RECORDING'}}]}}})
-    monkeypatch.setattr(playback, 'video_url', lambda video_id: 'https://usher/vod/%s.m3u8' % video_id)
+    monkeypatch.setattr(playback, 'video_url',
+                        lambda video_id, audio_only=False: 'https://usher/vod/%s.m3u8' % video_id)
     router.run([router.url_for('play').split('?')[0], '1', '?from_start=runner'])
     assert xbmcplugin.RESOLVED[0][1].path == 'https://usher/vod/99.m3u8'
 
@@ -89,7 +90,7 @@ def test_live_menu_has_play_from_beginning_after_choose_quality(english):
 
 def test_play_from_start_starts_at_the_beginning_of_the_recording(monkeypatch):
     monkeypatch.setattr(playback, 'recording_id', lambda login: '99')
-    monkeypatch.setattr(playback, 'video_url', lambda video_id: 'https://usher/vod/99.m3u8')
+    monkeypatch.setattr(playback, 'video_url', lambda video_id, audio_only=False: 'https://usher/vod/99.m3u8')
     router.run([router.url_for('play').split('?')[0], '1', '?from_start=runner'])
     assert xbmcplugin.RESOLVED[0][1].getProperty('inputstream.adaptive.play_timeshift_buffer') == 'true'
 

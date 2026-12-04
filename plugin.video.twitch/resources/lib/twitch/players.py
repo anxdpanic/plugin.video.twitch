@@ -103,12 +103,12 @@ def start_at(video_id, seconds):
         player.seekTime(seconds)
 
 
-def stream_item(url, live, from_start=False):
-    """The list item that plays an HLS stream with the chosen inputstream add-on."""
+def stream_item(url, live, from_start=False, player=None):
+    """The list item that plays an HLS stream with `player` (an inputstream add-on id), or the one chosen."""
     li = xbmcgui.ListItem(path=url, offscreen=True)
     li.setMimeType(HLS_MIME)
     li.setContentLookup(False)
-    player = chosen(live)
+    player = player or chosen(live)
     li.setProperty('inputstream', player)
     if player == FFMPEG_DIRECT:
         _ffmpeg_direct(li)

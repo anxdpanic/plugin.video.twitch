@@ -32,12 +32,13 @@ def _token(field, argument, value):
     return token
 
 
-def _usher_query(token):
-    """The playlist's query: the signed token, every rendition up to the source, and the codecs allowed."""
+def _usher_query(token, audio_only=False):
+    """The playlist's query: the signed token, every rendition up to the source, and the codecs allowed. The
+    audio-only rendition is left out unless asked for (manifests uses it as the audio of past broadcasts):
+    InputStream Adaptive could otherwise drop to it on a slow link and show no picture."""
     return urllib.parse.urlencode({
         'sig': token['signature'], 'token': token['value'], 'allow_source': 'true',
-        # No audio-only rendition: InputStream Adaptive could drop to it on a slow link and show no picture.
-        'allow_audio_only': 'false',
+        'allow_audio_only': 'true' if audio_only else 'false',
         'fast_bread': 'true',  # low-latency segments
         'p': random.randint(0, 9999999),  # a different address each time, as Twitch's players send
         'player_backend': 'mediaplayer', 'playlist_include_framerate': 'true',
@@ -65,18 +66,19 @@ def _checked(url, not_found=None):
     return url
 
 
-def live_url(login):
-    """The HLS playlist of a channel's live stream."""
+def live_url(login, audio_only=False):
+    """The HLS playlist of a channel's live stream; with `audio_only`, including the audio-only rendition."""
     token = _token('streamPlaybackAccessToken', 'channelName', login)
     # Twitch answers an offline channel with 404 and "Can not find channel".
-    return _checked(USHER_LIVE % urllib.parse.quote(login.lower()) + '?' + _usher_query(token),
+    return _checked(USHER_LIVE % urllib.parse.quote(login.lower()) + '?' + _usher_query(token, audio_only),
                     not_found=kodi.string(30071))
 
 
-def video_url(video_id):
-    """The HLS playlist of a past broadcast, highlight or upload (or of a broadcast still being recorded)."""
+def video_url(video_id, audio_only=False):
+    """The HLS playlist of a past broadcast, highlight or upload (or of a broadcast still being recorded);
+    with `audio_only`, including the audio-only rendition."""
     token = _token('videoPlaybackAccessToken', 'id', video_id)
-    return _checked(USHER_VIDEO % urllib.parse.quote(video_id) + '?' + _usher_query(token))
+    return _checked(USHER_VIDEO % urllib.parse.quote(video_id) + '?' + _usher_query(token, audio_only))
 
 
 def _latest_archive(login):

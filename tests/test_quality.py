@@ -80,7 +80,7 @@ def test_choose_clip(monkeypatch, pick):
 
 
 def test_play_route_with_choose_plays_the_rendition(monkeypatch, pick):
-    monkeypatch.setattr(playback, 'live_url', lambda login: 'https://usher/master.m3u8')
+    monkeypatch.setattr(playback, 'live_url', lambda login, audio_only=False: 'https://usher/master.m3u8')
     monkeypatch.setattr(http, 'request', lambda url, **kw: (200, MASTER.encode()))
     pick(2)
     url = router.choose_quality_url(parser.live(STREAM))
@@ -90,7 +90,7 @@ def test_play_route_with_choose_plays_the_rendition(monkeypatch, pick):
 
 
 def test_play_route_cancelled_quietly(monkeypatch, pick):
-    monkeypatch.setattr(playback, 'video_url', lambda video_id: 'https://usher/master.m3u8')
+    monkeypatch.setattr(playback, 'video_url', lambda video_id, audio_only=False: 'https://usher/master.m3u8')
     monkeypatch.setattr(http, 'request', lambda url, **kw: (200, MASTER.encode()))
     pick(-1)
     url = router.choose_quality_url(parser.video(VIDEO))

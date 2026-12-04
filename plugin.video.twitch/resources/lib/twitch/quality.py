@@ -3,24 +3,16 @@
 """Play (choose quality): the renditions Twitch offers for a stream, video or clip, listed for the viewer to pick
 one, whatever the player setting. A live stream or past broadcast is then played from that rendition's own
 playlist (which either inputstream add-on plays as it is), a clip from that rendition's file."""
-import re
-
 import xbmcgui
 
-from . import http, kodi, playback
+from . import hls, http, kodi, playback
 
-ATTRIBUTE = re.compile(r'([A-Z0-9-]+)=("[^"]*"|[^,]*)')
 CODEC_NAMES = (('av01', 'AV1'), ('hvc1', 'HEVC'), ('hev1', 'HEVC'), ('avc1', 'H.264'))
 SOURCE_GROUP = 'chunked'  # Twitch's name for the rendition that is the broadcaster's own
 
 
 class Cancelled(Exception):
     """The viewer closed the quality list without picking one."""
-
-
-def _attributes(line):
-    """The attributes of an #EXT-X-... line, quotes taken off."""
-    return {key: value.strip('"') for key, value in ATTRIBUTE.findall(line.split(':', 1)[1])}
 
 
 def _codec(codecs):
@@ -40,17 +32,9 @@ def _rendition(info, names, url):
 def renditions(master):
     """The video renditions of a master playlist, best first: [{'name', 'height', 'fps', 'bandwidth', 'codec',
     'source', 'url'}]. Audio-only ones (no resolution) are left out."""
-    names, found, info = {}, [], None
-    for line in master.splitlines():
-        if line.startswith('#EXT-X-MEDIA:'):
-            media = _attributes(line)
-            names[media.get('GROUP-ID', '')] = media.get('NAME', '')
-        elif line.startswith('#EXT-X-STREAM-INF:'):
-            info = _attributes(line)
-        elif info is not None and line and not line.startswith('#'):
-            if info.get('RESOLUTION'):
-                found.append(_rendition(info, names, line.strip()))
-            info = None
+    names = {group.get('GROUP-ID', ''): group.get('NAME', '') for group in map(hls.unquoted, hls.media(master))}
+    found = [_rendition(info, names, url) for info, url in
+             ((hls.unquoted(attrs), url) for attrs, url in hls.variants(master)) if info.get('RESOLUTION')]
     return sorted(found, key=lambda r: (r['height'], r['fps'], r['bandwidth']), reverse=True)
 
 
@@ -75,13 +59,17 @@ def _pick(options):
     return options[picked]
 
 
+def choose_from(master):
+    """The address of the rendition the viewer picks from a master playlist's text; None when it has none
+    to choose from."""
+    options = renditions(master)
+    return _pick(options)['url'] if options else None
+
+
 def choose_rendition(master_url):
     """The playlist address of the rendition the viewer picks from a master playlist."""
     _, body = http.request(master_url)
-    options = renditions(body.decode('utf-8', 'replace'))
-    if not options:
-        return master_url  # nothing to choose from: play it as it is
-    return _pick(options)['url']
+    return choose_from(body.decode('utf-8', 'replace')) or master_url  # nothing to choose from: play it as it is
 
 
 def _clip_option(quality, url):

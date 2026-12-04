@@ -21,6 +21,7 @@ from . import (
     http,
     kodi,
     livewatch,
+    manifests,
     pages,
     playback,
     players,
@@ -201,10 +202,29 @@ def _clip_item(url):
     return li
 
 
-def _stream(master_url, choose, **kwargs):
-    """An HLS stream: the whole playlist, or with `choose` the one rendition the viewer picks."""
-    url = quality.choose_rendition(master_url) if choose else master_url
-    return players.stream_item(url, **kwargs)
+def _rewritten(master_url, choose, live):
+    """The local address of Twitch's master playlist rewritten for Adaptive (manifests), keeping only the
+    rendition the viewer picks when `choose`; None when there is nothing to rewrite."""
+    _, body = http.request(master_url)
+    master = body.decode('utf-8', 'replace')
+    keep = quality.choose_from(master) if choose else None
+    playlist = manifests.split_audio(master, keep, manifests.relayed if live else None)
+    return manifests.publish(playlist) if playlist else None
+
+
+def _hls(master_url, choose, live, from_start=False):
+    """A live stream, past broadcast or recording in progress. `master_url(audio_only)` is Twitch's master
+    playlist. InputStream Adaptive plays it rewritten (manifests: issue #724) while the service serves it;
+    FFmpeg Direct, or Adaptive without the service, Twitch's own. With `choose`, only the rendition the viewer
+    picks."""
+    player = players.chosen(live)
+    if player == players.ADAPTIVE and manifests.wanted():
+        url = _rewritten(master_url(True), choose, live)
+        if url:
+            return players.stream_item(url, live, from_start, player)
+    url = master_url(False)
+    url = quality.choose_rendition(url) if choose else url
+    return players.stream_item(url, live, from_start, player)
 
 
 def _playable(params):
@@ -212,12 +232,15 @@ def _playable(params):
     quality first; PlaybackError for anything else, quality.Cancelled when the quality list was closed."""
     choose = params.get('quality') == 'choose'
     if 'live' in params:
-        return _stream(playback.live_url(params['live']), choose, live=True)
+        login = params['live']
+        return _hls(lambda audio_only: playback.live_url(login, audio_only), choose, live=True)
     if 'video' in params:
-        return _stream(playback.video_url(params['video']), choose, live=False)
+        video_id = params['video']
+        return _hls(lambda audio_only: playback.video_url(video_id, audio_only), choose, live=False)
     if 'from_start' in params:
-        return _stream(playback.video_url(playback.recording_id(params['from_start'])), choose, live=False,
-                       from_start=True)
+        video_id = playback.recording_id(params['from_start'])
+        return _hls(lambda audio_only: playback.video_url(video_id, audio_only), choose, live=False,
+                    from_start=True)
     if 'clip' in params:
         slug = params['clip']
         return _clip_item(quality.choose_clip(slug) if choose else playback.clip_url(slug))
@@ -421,7 +444,7 @@ class Plugin:
             xbmcplugin.setResolvedUrl(self.handle, False, xbmcgui.ListItem(offscreen=True))
             return
         if 'live' in self.params:  # the service stops it when the broadcaster ends the stream
-            livewatch.announce(self.params['live'], self.params['live'])
+            livewatch.announce(self.params['live'], self.params['live'], li.getPath())
         xbmcplugin.setResolvedUrl(self.handle, True, li)
         if self.params.get('t') and 'video' in self.params:
             players.start_at(self.params['video'], float(self.params['t']))
