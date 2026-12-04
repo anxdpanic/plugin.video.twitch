@@ -22,13 +22,16 @@ STALLED = 2.0  # seconds: moving less than this between checks counts as not pla
 LOOKUP_ERRORS = (gql.GQLError, http.HTTPError, auth.AuthError)
 
 
-def announce(login, name):
-    """From the plugin, as it resolves a live stream: the service watches this channel once it plays."""
-    xbmcgui.Window(10000).setProperty(PROPERTY, json.dumps({'login': login.lower(), 'name': name or login}))
+def announce(login, name, path=''):
+    """From the plugin, as it resolves a live stream: the service watches this channel once it plays. `path`
+    is the address Kodi is handed (a local rewritten playlist, see manifests, or Twitch's own)."""
+    xbmcgui.Window(10000).setProperty(PROPERTY, json.dumps({'login': login.lower(), 'name': name or login,
+                                                            'path': path}))
 
 
 def _announced():
-    """The channel the plugin last started playing ({'login', 'name'}), or None; taken, so it is used once."""
+    """The channel the plugin last started playing ({'login', 'name', 'path'}), or None; taken, so it is used
+    once."""
     window = xbmcgui.Window(10000)
     raw = window.getProperty(PROPERTY)
     window.clearProperty(PROPERTY)
@@ -51,9 +54,10 @@ def is_live(login):
 class Watch:
     """What is known about the live stream being watched, check after check."""
 
-    def __init__(self, login, name):
+    def __init__(self, login, name, path=''):
         self.login = login
         self.name = name
+        self.path = path  # the address Kodi plays it from
         self.offline = 0  # checks in a row that found the channel offline
         self.position = None  # where playback was at the last check
 
@@ -78,7 +82,8 @@ class LivePlayer(xbmc.Player):
 
     def onAVStarted(self):  # noqa: N802 (Kodi API)
         channel = _announced()
-        self.watch = Watch(channel['login'], channel['name']) if channel and self._playing(channel['login']) else None
+        watch = Watch(channel['login'], channel['name'], channel.get('path', '')) if channel else None
+        self.watch = watch if watch and self._playing(watch) else None
         if self.watch:
             kodi.log('watching %s for the end of its stream' % self.watch.login)
 
@@ -87,12 +92,14 @@ class LivePlayer(xbmc.Player):
 
     onPlayBackEnded = onPlayBackError = onPlayBackStopped  # noqa: N815
 
-    def _playing(self, login):
-        """Whether what plays is this channel's live playlist (usher's .../hls/<login>.m3u8)."""
+    def _playing(self, watch):
+        """Whether what plays is the watched stream: the address the plugin handed Kodi, or the channel's own
+        live playlist (usher's .../hls/<login>.m3u8)."""
         try:
-            return '/hls/%s.m3u8' % login in self.getPlayingFile()
+            playing = self.getPlayingFile()
         except RuntimeError:
             return False
+        return bool(watch.path) and playing == watch.path or '/hls/%s.m3u8' % watch.login in playing
 
     def _position(self):
         try:
@@ -103,7 +110,7 @@ class LivePlayer(xbmc.Player):
     def check(self):
         """One check of the watched stream; stops playback, saying why, when it has ended."""
         watch = self.watch
-        if not watch or not self._playing(watch.login):
+        if not watch or not self._playing(watch):
             return
         paused = xbmc.getCondVisibility('Player.Paused')
         if watch.note(is_live(watch.login), self._position(), paused):

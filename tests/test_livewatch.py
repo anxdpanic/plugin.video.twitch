@@ -91,8 +91,9 @@ def test_stopping_playback_ends_the_watch(playing):
 
 
 def test_playing_a_live_stream_announces_it(monkeypatch):
-    monkeypatch.setattr(playback, 'live_url', lambda login: 'https://usher/%s.m3u8' % login)
-    monkeypatch.setattr(players, 'stream_item', lambda url, live, from_start=False: xbmcgui.ListItem(path=url))
+    monkeypatch.setattr(playback, 'live_url', lambda login, audio_only=False: 'https://usher/%s.m3u8' % login)
+    monkeypatch.setattr(players, 'stream_item',
+                        lambda url, live, from_start=False, player=None: xbmcgui.ListItem(path=url))
     router.run([router.url_for('play').split('?')[0], '1', '?live=runner'])
     assert xbmcplugin.RESOLVED[0][0] is True
     assert 'runner' in xbmcgui.Window(10000).getProperty(livewatch.PROPERTY)

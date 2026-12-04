@@ -66,11 +66,11 @@ def _checked(url, not_found=None):
     return url
 
 
-def live_url(login):
-    """The HLS playlist of a channel's live stream."""
+def live_url(login, audio_only=False):
+    """The HLS playlist of a channel's live stream; with `audio_only`, including the audio-only rendition."""
     token = _token('streamPlaybackAccessToken', 'channelName', login)
     # Twitch answers an offline channel with 404 and "Can not find channel".
-    return _checked(USHER_LIVE % urllib.parse.quote(login.lower()) + '?' + _usher_query(token),
+    return _checked(USHER_LIVE % urllib.parse.quote(login.lower()) + '?' + _usher_query(token, audio_only),
                     not_found=kodi.string(30071))
 
 

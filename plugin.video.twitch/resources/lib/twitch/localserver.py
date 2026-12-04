@@ -10,8 +10,6 @@ import xbmcgui
 
 from . import kodi, manifests
 
-MAX_AGE = 6 * 3600  # seconds a rewritten playlist is kept: far longer than a broadcast takes to start
-
 
 class _Handler(BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802 (http.server API)
@@ -35,7 +33,7 @@ class _Handler(BaseHTTPRequestHandler):
 
 def start():
     """Start serving on a free port and tell the plugin which (manifests.port); returns the server."""
-    kodi.prune_dir(manifests.FOLDER, MAX_AGE)
+    kodi.prune_dir(manifests.FOLDER, manifests.MAX_AGE)
     server = HTTPServer(('127.0.0.1', 0), _Handler)
     threading.Thread(target=server.serve_forever, name='twitch-localserver', daemon=True).start()
     xbmcgui.Window(10000).setProperty(manifests.PORT_PROPERTY, str(server.server_address[1]))

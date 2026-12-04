@@ -51,6 +51,9 @@ class ListItem:
     def getVideoInfoTag(self):  # noqa: N802
         return self.tag
 
+    def getPath(self):  # noqa: N802
+        return self.path
+
     def setPath(self, path):  # noqa: N802
         self.path = path
 

@@ -62,7 +62,7 @@ def test_shelves_become_folders_and_a_lone_item_stays_in_place(monkeypatch):
 
 
 def test_play_live_resolves_through_inputstream(monkeypatch):
-    monkeypatch.setattr(playback, 'live_url', lambda login: 'https://usher/%s.m3u8' % login)
+    monkeypatch.setattr(playback, 'live_url', lambda login, audio_only=False: 'https://usher/%s.m3u8' % login)
     run(router.url_for('play', live='runner'))
     succeeded, li = xbmcplugin.RESOLVED[0]
     assert succeeded and li.path == 'https://usher/runner.m3u8'
@@ -72,7 +72,7 @@ def test_play_live_resolves_through_inputstream(monkeypatch):
 
 def test_ask_quality_setting(monkeypatch):
     xbmcaddon.SETTINGS['ask_quality'] = True
-    monkeypatch.setattr(playback, 'video_url', lambda video_id: 'https://usher/v.m3u8')
+    monkeypatch.setattr(playback, 'video_url', lambda video_id, audio_only=False: 'https://usher/v.m3u8')
     run(router.url_for('play', video='1'))
     assert xbmcplugin.RESOLVED[0][1].getProperty('inputstream.adaptive.stream_selection_type') == 'ask-quality'
 
@@ -80,7 +80,7 @@ def test_ask_quality_setting(monkeypatch):
 def test_failed_playback_tells_kodi_and_the_user(monkeypatch, english):
     english(30072)
 
-    def offline(login):
+    def offline(login, audio_only=False):
         raise playback.PlaybackError('offline')
     monkeypatch.setattr(playback, 'live_url', offline)
     run(router.url_for('play', live='runner'))

@@ -1,4 +1,4 @@
-"""Past broadcasts with the audio as a track of its own (issue #724)."""
+"""Twitch's playlists with the audio as a track of its own, for past broadcasts and live streams (issue #724)."""
 import os
 import urllib.request
 
@@ -71,7 +71,8 @@ def fake_twitch(monkeypatch):
     monkeypatch.setattr(playback, 'video_url', lambda video_id, audio_only=False: asked.append(audio_only) or
                         'https://usher/vod/%s.m3u8' % video_id)
     monkeypatch.setattr(http, 'request', lambda url, **kw: (200, MASTER.encode()))
-    monkeypatch.setattr(players, 'stream_item', lambda url, live, from_start=False: xbmcgui.ListItem(path=url))
+    monkeypatch.setattr(players, 'stream_item',
+                        lambda url, live, from_start=False, player=None: xbmcgui.ListItem(path=url))
     return asked
 
 
@@ -109,3 +110,40 @@ def test_publish_writes_under_the_served_folder():
     xbmcgui.Window(10000).clearProperty(manifests.PORT_PROPERTY)
     name = url.rsplit('/', 1)[1]
     assert manifests.NAME.match(name) and os.path.isfile(os.path.join(manifests.FOLDER, name))
+
+
+@pytest.fixture
+def fake_live(monkeypatch):
+    asked = []
+    monkeypatch.setattr(playback, 'live_url',
+                        lambda login, audio_only=False: asked.append(audio_only) or 'https://usher/%s.m3u8' % login)
+    monkeypatch.setattr(http, 'request', lambda url, **kw: (200, MASTER.encode()))
+    monkeypatch.setattr(players, 'stream_item',
+                        lambda url, live, from_start=False, player=None: xbmcgui.ListItem(path=url))
+    monkeypatch.setattr(manifests, 'wanted', lambda: True)
+    monkeypatch.setattr(manifests, 'publish', lambda playlist: 'http://127.0.0.1:5000/manifests/live.m3u8')
+    return asked
+
+
+def test_live_stream_with_adaptive_plays_the_split_playlist(monkeypatch, fake_live):
+    monkeypatch.setattr(players, 'chosen', lambda live: players.ADAPTIVE)
+    assert play('live=runner') == 'http://127.0.0.1:5000/manifests/live.m3u8'
+    assert fake_live == [True]
+
+
+def test_live_stream_with_ffmpeg_direct_plays_twitchs_playlist(monkeypatch, fake_live):
+    monkeypatch.setattr(players, 'chosen', lambda live: players.FFMPEG_DIRECT)
+    assert play('live=runner') == 'https://usher/runner.m3u8'
+    assert fake_live == [False]
+
+
+def test_live_watch_follows_the_local_playlist(monkeypatch, fake_live):
+    import xbmc
+
+    from resources.lib.twitch import livewatch
+    monkeypatch.setattr(players, 'chosen', lambda live: players.ADAPTIVE)
+    play('live=runner')
+    monkeypatch.setattr(xbmc.Player, 'PLAYING', 'http://127.0.0.1:5000/manifests/live.m3u8')
+    player = livewatch.LivePlayer()
+    player.onAVStarted()
+    assert player.watch is not None and player.watch.login == 'runner'

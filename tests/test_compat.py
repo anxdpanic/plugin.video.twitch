@@ -60,7 +60,8 @@ def test_pages_and_unknown_modes():
 
 
 def test_router_plays_an_old_address_and_seeks(monkeypatch):
-    monkeypatch.setattr(playback, 'video_url', lambda video_id: 'https://usher/vod/%s.m3u8' % video_id)
+    monkeypatch.setattr(playback, 'video_url',
+                        lambda video_id, audio_only=False: 'https://usher/vod/%s.m3u8' % video_id)
     seeks = []
     monkeypatch.setattr(players, 'start_at', lambda video_id, seconds: seeks.append((video_id, seconds)))
     router.run(['plugin://plugin.video.twitch/', '1', '?mode=play&video_id=42&seek_time=90'])
