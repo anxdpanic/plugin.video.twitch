@@ -21,6 +21,7 @@ from . import (
     http,
     kodi,
     livewatch,
+    manifests,
     pages,
     playback,
     players,
@@ -207,6 +208,25 @@ def _stream(master_url, choose, **kwargs):
     return players.stream_item(url, **kwargs)
 
 
+def _split_playlist(master_url, choose):
+    """The master playlist with its audio split off (manifests), keeping only the rendition the viewer picks
+    when `choose`; None when there is nothing to split."""
+    _, body = http.request(master_url)
+    master = body.decode('utf-8', 'replace')
+    keep = quality.choose_from(master) if choose else None
+    return manifests.split_audio(master, keep)
+
+
+def _video_stream(video_id, choose, from_start=False):
+    """A past broadcast, or a broadcast still being recorded played from its start. With InputStream Adaptive
+    22 or later, from a playlist with the audio as its own track (manifests: issue #724)."""
+    if manifests.wanted():
+        playlist = _split_playlist(playback.video_url(video_id, audio_only=True), choose)
+        if playlist:
+            return players.stream_item(manifests.publish(playlist), live=False, from_start=from_start)
+    return _stream(playback.video_url(video_id), choose, live=False, from_start=from_start)
+
+
 def _playable(params):
     """The resolved item for play/?live=, ?video=, ?from_start= or ?clip=, with &quality=choose to pick the
     quality first; PlaybackError for anything else, quality.Cancelled when the quality list was closed."""
@@ -214,10 +234,9 @@ def _playable(params):
     if 'live' in params:
         return _stream(playback.live_url(params['live']), choose, live=True)
     if 'video' in params:
-        return _stream(playback.video_url(params['video']), choose, live=False)
+        return _video_stream(params['video'], choose)
     if 'from_start' in params:
-        return _stream(playback.video_url(playback.recording_id(params['from_start'])), choose, live=False,
-                       from_start=True)
+        return _video_stream(playback.recording_id(params['from_start']), choose, from_start=True)
     if 'clip' in params:
         slug = params['clip']
         return _clip_item(quality.choose_clip(slug) if choose else playback.clip_url(slug))

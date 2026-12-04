@@ -75,13 +75,17 @@ def _pick(options):
     return options[picked]
 
 
+def choose_from(master):
+    """The address of the rendition the viewer picks from a master playlist's text; None when it has none
+    to choose from."""
+    options = renditions(master)
+    return _pick(options)['url'] if options else None
+
+
 def choose_rendition(master_url):
     """The playlist address of the rendition the viewer picks from a master playlist."""
     _, body = http.request(master_url)
-    options = renditions(body.decode('utf-8', 'replace'))
-    if not options:
-        return master_url  # nothing to choose from: play it as it is
-    return _pick(options)['url']
+    return choose_from(body.decode('utf-8', 'replace')) or master_url  # nothing to choose from: play it as it is
 
 
 def _clip_option(quality, url):
