@@ -1,25 +1,25 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 plugin.video.twitch
-"""Past broadcasts for InputStream Adaptive 22 and later (issue #724).
+"""Past broadcasts with the audio as a track of its own (issue #724).
 
-Twitch stores past broadcasts as fragmented MP4 with the audio and the video in the same files. Adaptive 22
-reads such files through a reader its video and audio share, and on these playlists that goes wrong: no
-sound, and seeking ends playback ("CLinearReader::SeekSample: No sample table"). Adaptive 21 plays them fine.
+Twitch stores past broadcasts as fragmented MP4 with the audio and the video in the same files. InputStream
+Adaptive 22 reads such files through a reader its video and audio share, and on these playlists that goes
+wrong: no sound, and seeking ends playback ("CLinearReader::SeekSample: No sample table").
 
 The way round it is a master playlist that names the audio as a track of its own: every video rendition,
 with only its video codec, points at Twitch's audio-only rendition as its audio. Adaptive then reads the
 video from the video files and the audio from the audio-only ones, each with a reader of its own. Adaptive
-only opens a playlist from an address, so the service serves the rewritten one locally (see localserver)."""
+21 plays it as well (and names the video stream, which it can't with the shared files), so every version
+gets it. Adaptive only opens a playlist from an address, so the service serves the rewritten one locally
+(see localserver)."""
 import hashlib
 import os
 import re
 
-import xbmcaddon
 import xbmcgui
 
 from . import kodi
 
-FIRST_AFFECTED = 22  # the first InputStream Adaptive major version that needs the audio split off
 PORT_PROPERTY = 'twitch.manifest_port'  # home-window property: the port the service serves playlists on
 FOLDER = os.path.join(kodi.TEMP_DIR, 'manifests')
 NAME = re.compile(r'^[0-9a-f]{16}\.m3u8$')  # the only names the local server serves
@@ -28,24 +28,15 @@ AUDIO_GROUP = 'audio'
 VIDEO_CODECS = ('avc1', 'hvc1', 'hev1', 'av01')
 
 
-def _adaptive_major():
-    """The installed InputStream Adaptive's major version; 0 when it can't be told."""
-    try:
-        version = xbmcaddon.Addon('inputstream.adaptive').getAddonInfo('version')
-        return int(version.split('.')[0])
-    except (RuntimeError, ValueError, IndexError):
-        return 0
-
-
 def port():
     """The port the service serves playlists on, or '' when it isn't running (yet)."""
     return xbmcgui.Window(10000).getProperty(PORT_PROPERTY)
 
 
 def wanted():
-    """Whether a past broadcast should be played from a playlist with its audio split off: Adaptive 22 or
-    later is installed, and the service is there to serve the playlist."""
-    return _adaptive_major() >= FIRST_AFFECTED and bool(port())
+    """Whether a past broadcast should be played from a playlist with its audio split off: whenever the
+    service is there to serve it (it isn't until Kodi restarts after the add-on is first installed)."""
+    return bool(port())
 
 
 # Reading a master playlist

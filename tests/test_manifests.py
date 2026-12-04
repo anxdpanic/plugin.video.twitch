@@ -1,4 +1,4 @@
-"""Past broadcasts with the audio split off for InputStream Adaptive 22 (issue #724)."""
+"""Past broadcasts with the audio as a track of its own (issue #724)."""
 import os
 import urllib.request
 
@@ -42,24 +42,8 @@ def test_nothing_to_split_without_an_audio_only_rendition():
     assert manifests.split_audio(without) is None
 
 
-@pytest.fixture
-def adaptive_version(monkeypatch):
-    def use(version):
-        class Addon:
-            def __init__(self, addon_id=None):
-                if version is None:
-                    raise RuntimeError('not installed')
-
-            def getAddonInfo(self, key):  # noqa: N802 (Kodi API)
-                return version
-        monkeypatch.setattr(manifests.xbmcaddon, 'Addon', Addon)
-    return use
-
-
-@pytest.mark.parametrize('version, port, expected', [
-    ('22.3.24', '5000', True), ('21.5.26', '5000', False), ('22.3.24', '', False), (None, '5000', False)])
-def test_wanted_only_with_adaptive_22_and_the_service(adaptive_version, version, port, expected):
-    adaptive_version(version)
+@pytest.mark.parametrize('port, expected', [('5000', True), ('', False)])
+def test_wanted_whenever_the_service_serves(port, expected):
     xbmcgui.Window(10000).setProperty(manifests.PORT_PROPERTY, port)
     assert manifests.wanted() is expected
     xbmcgui.Window(10000).clearProperty(manifests.PORT_PROPERTY)
@@ -96,14 +80,14 @@ def play(query):
     return xbmcplugin.RESOLVED[-1][1].path
 
 
-def test_adaptive_22_plays_the_split_playlist(monkeypatch, fake_twitch):
+def test_past_broadcast_plays_the_split_playlist(monkeypatch, fake_twitch):
     monkeypatch.setattr(manifests, 'wanted', lambda: True)
     monkeypatch.setattr(manifests, 'publish', lambda playlist: 'http://127.0.0.1:5000/manifests/x.m3u8')
     assert play('video=123') == 'http://127.0.0.1:5000/manifests/x.m3u8'
     assert fake_twitch == [True]
 
 
-def test_adaptive_21_plays_twitchs_playlist(monkeypatch, fake_twitch):
+def test_without_the_service_twitchs_playlist_plays(monkeypatch, fake_twitch):
     monkeypatch.setattr(manifests, 'wanted', lambda: False)
     assert play('video=123') == 'https://usher/vod/123.m3u8'
     assert fake_twitch == [False]

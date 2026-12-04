@@ -218,8 +218,8 @@ def _split_playlist(master_url, choose):
 
 
 def _video_stream(video_id, choose, from_start=False):
-    """A past broadcast, or a broadcast still being recorded played from its start. With InputStream Adaptive
-    22 or later, from a playlist with the audio as its own track (manifests: issue #724)."""
+    """A past broadcast, or a broadcast still being recorded played from its start: from a playlist with the
+    audio as its own track (manifests: issue #724), or Twitch's own while the service isn't running."""
     if manifests.wanted():
         playlist = _split_playlist(playback.video_url(video_id, audio_only=True), choose)
         if playlist:
