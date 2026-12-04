@@ -202,25 +202,26 @@ def _clip_item(url):
     return li
 
 
-def _split_playlist(master_url, choose):
-    """The master playlist with its audio split off (manifests), keeping only the rendition the viewer picks
-    when `choose`; None when there is nothing to split."""
+def _rewritten(master_url, choose, live):
+    """The local address of Twitch's master playlist rewritten for Adaptive (manifests), keeping only the
+    rendition the viewer picks when `choose`; None when there is nothing to rewrite."""
     _, body = http.request(master_url)
     master = body.decode('utf-8', 'replace')
     keep = quality.choose_from(master) if choose else None
-    return manifests.split_audio(master, keep)
+    playlist = manifests.split_audio(master, keep, manifests.relayed if live else None)
+    return manifests.publish(playlist) if playlist else None
 
 
 def _hls(master_url, choose, live, from_start=False):
     """A live stream, past broadcast or recording in progress. `master_url(audio_only)` is Twitch's master
-    playlist. InputStream Adaptive plays a rewritten one with the audio as its own track (manifests: issue
-    #724) while the service serves it; FFmpeg Direct, or Adaptive without the service, Twitch's own. With
-    `choose`, only the rendition the viewer picks."""
+    playlist. InputStream Adaptive plays it rewritten (manifests: issue #724) while the service serves it;
+    FFmpeg Direct, or Adaptive without the service, Twitch's own. With `choose`, only the rendition the viewer
+    picks."""
     player = players.chosen(live)
     if player == players.ADAPTIVE and manifests.wanted():
-        playlist = _split_playlist(master_url(True), choose)
-        if playlist:
-            return players.stream_item(manifests.publish(playlist), live, from_start, player)
+        url = _rewritten(master_url(True), choose, live)
+        if url:
+            return players.stream_item(url, live, from_start, player)
     url = master_url(False)
     url = quality.choose_rendition(url) if choose else url
     return players.stream_item(url, live, from_start, player)

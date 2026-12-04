@@ -1,4 +1,5 @@
-"""Twitch's playlists with the audio as a track of its own, for past broadcasts and live streams (issue #724)."""
+"""Twitch's playlists rewritten for InputStream Adaptive (issue #724): the audio as a track of its own, and live
+playlists relayed with their discontinuities numbered."""
 import os
 import urllib.request
 
@@ -6,7 +7,7 @@ import pytest
 import xbmcgui
 import xbmcplugin
 
-from resources.lib.twitch import http, localserver, manifests, playback, players, quality, router
+from resources.lib.twitch import hls, http, localserver, manifests, playback, players, quality, router
 
 MASTER = '''#EXTM3U
 #EXT-X-TWITCH-INFO:ORIGIN="s3",B="false"
@@ -108,8 +109,9 @@ def test_publish_writes_under_the_served_folder():
     xbmcgui.Window(10000).setProperty(manifests.PORT_PROPERTY, '5000')
     url = manifests.publish('#EXTM3U\n')
     xbmcgui.Window(10000).clearProperty(manifests.PORT_PROPERTY)
-    name = url.rsplit('/', 1)[1]
-    assert manifests.NAME.match(name) and os.path.isfile(os.path.join(manifests.FOLDER, name))
+    assert url.startswith('http://127.0.0.1:5000/manifests/')
+    name = url.rsplit('/', 1)[1][:-len('.m3u8')]
+    assert manifests.NAME.match(name) and os.path.isfile(manifests.path(name, '.m3u8'))
 
 
 @pytest.fixture
@@ -121,14 +123,19 @@ def fake_live(monkeypatch):
     monkeypatch.setattr(players, 'stream_item',
                         lambda url, live, from_start=False, player=None: xbmcgui.ListItem(path=url))
     monkeypatch.setattr(manifests, 'wanted', lambda: True)
-    monkeypatch.setattr(manifests, 'publish', lambda playlist: 'http://127.0.0.1:5000/manifests/live.m3u8')
+    monkeypatch.setattr(manifests, 'publish', lambda playlist: asked.append(playlist) or
+                        'http://127.0.0.1:5000/manifests/live.m3u8')
+    monkeypatch.setattr(manifests, 'relayed', lambda url: 'http://local/relay/' + url.split('/')[-2])
     return asked
 
 
 def test_live_stream_with_adaptive_plays_the_split_playlist(monkeypatch, fake_live):
     monkeypatch.setattr(players, 'chosen', lambda live: players.ADAPTIVE)
     assert play('live=runner') == 'http://127.0.0.1:5000/manifests/live.m3u8'
-    assert fake_live == [True]
+    assert fake_live[0] is True
+    # every rendition's playlist comes through the relay
+    assert 'URI="http://local/relay/audio_only"' in fake_live[1]
+    assert 'http://local/relay/720p60\n' in fake_live[1] and 'https://cdn/' not in fake_live[1]
 
 
 def test_live_stream_with_ffmpeg_direct_plays_twitchs_playlist(monkeypatch, fake_live):
@@ -147,3 +154,74 @@ def test_live_watch_follows_the_local_playlist(monkeypatch, fake_live):
     player = livewatch.LivePlayer()
     player.onAVStarted()
     assert player.watch is not None and player.watch.login == 'runner'
+
+
+def test_past_broadcast_renditions_are_not_relayed(monkeypatch, fake_twitch):
+    monkeypatch.setattr(manifests, 'wanted', lambda: True)
+    published = []
+    monkeypatch.setattr(manifests, 'publish', lambda playlist: published.append(playlist) or 'http://local/x')
+    play('video=123')
+    assert 'URI="https://cdn/audio_only/index.m3u8"' in published[0]
+
+
+# Live playlists: Twitch's ad breaks, as InputStream Adaptive needs them numbered
+def media_playlist(first, *items):
+    """A live media playlist from `first` on: 'live'/'ad' for a segment, '|' for a discontinuity."""
+    lines = ['#EXTM3U', '#EXT-X-VERSION:3', '#EXT-X-TARGETDURATION:6', '#EXT-X-MEDIA-SEQUENCE:%d' % first]
+    number = first
+    for item in items:
+        if item == '|':
+            lines.append('#EXT-X-DISCONTINUITY')
+        else:
+            lines += ['#EXTINF:2.000,%s' % item, 'https://cdn/segment/%d.ts' % number]
+            number += 1
+    return '\n'.join(lines) + '\n'
+
+
+def numbered(numbering, playlist):
+    lines = numbering.number(playlist).splitlines()
+    assert lines[4].startswith('#EXT-X-DISCONTINUITY-SEQUENCE:')  # right after the media sequence
+    return int(lines[4].split(':')[1])
+
+
+def test_discontinuities_are_numbered_as_they_leave_the_window():
+    numbering = hls.Discontinuities()
+    assert numbered(numbering, media_playlist(10, 'ad', 'ad', 'ad')) == 0
+    assert numbered(numbering, media_playlist(11, 'ad', 'ad', '|', 'live')) == 0
+    assert numbered(numbering, media_playlist(13, '|', 'live', 'live')) == 0  # the mark is still there
+    assert numbered(numbering, media_playlist(14, 'live', 'live', 'live')) == 1  # now it has gone
+    assert numbered(numbering, media_playlist(15, 'live', '|', 'ad')) == 1  # the next break
+    assert numbered(numbering, media_playlist(17, 'ad', '|', 'live')) == 2
+
+
+def test_a_numbered_playlist_is_left_as_it_is():
+    playlist = '#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:5\n#EXT-X-DISCONTINUITY-SEQUENCE:3\n#EXTINF:2,\nseg.ts\n'
+    assert hls.Discontinuities().number(playlist) == playlist
+
+
+def test_relay_numbers_twitchs_playlist_on_every_fetch(monkeypatch):
+    windows = [media_playlist(1, 'ad', '|', 'live'), media_playlist(3, 'live', 'live')]
+    monkeypatch.setattr(http, 'request', lambda url, **kw: (200, windows.pop(0).encode()))
+    server = localserver.start()
+    try:
+        url = manifests.relayed('https://usher/chunked/index.m3u8')
+        assert '/relay/' in url
+        with urllib.request.urlopen(url) as reply:
+            assert b'#EXT-X-DISCONTINUITY-SEQUENCE:0' in reply.read()
+        with urllib.request.urlopen(url) as reply:
+            assert b'#EXT-X-DISCONTINUITY-SEQUENCE:1' in reply.read()
+    finally:
+        localserver.stop(server)
+
+
+def test_relay_passes_on_twitchs_refusal(monkeypatch):
+    def refuse(url, **kw):
+        raise http.HTTPError(403)
+    monkeypatch.setattr(http, 'request', refuse)
+    server = localserver.start()
+    try:
+        with pytest.raises(urllib.error.HTTPError) as caught:
+            urllib.request.urlopen(manifests.relayed('https://usher/gone.m3u8'))
+        assert caught.value.code == 403
+    finally:
+        localserver.stop(server)
