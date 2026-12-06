@@ -1,5 +1,6 @@
-"""Twitch's playlists rewritten for InputStream Adaptive (issue #724): the audio as a track of its own, and live
-playlists relayed with their discontinuities numbered."""
+"""Twitch's playlists rewritten for InputStream Adaptive (issue #724): the audio as a track of its own, live
+playlists relayed with their discontinuities numbered, and the audio of past broadcasts whose video isn't dated
+served without its dates (issue #733)."""
 import os
 import urllib.request
 
@@ -66,12 +67,57 @@ def test_published_playlist_is_served_and_nothing_else():
     assert manifests.port() == ''
 
 
+# A past broadcast's media playlists as Twitch serves them: MPEG-TS ones date every segment, in every rendition;
+# fragmented MP4 ones date only the audio-only rendition's (issue #733)
+DATED = '''#EXTM3U
+#EXT-X-VERSION:3
+#EXT-X-TARGETDURATION:10
+#EXT-X-PLAYLIST-TYPE:EVENT
+#EXT-X-MEDIA-SEQUENCE:0
+#EXT-X-PROGRAM-DATE-TIME:2026-12-04T10:48:48.707Z
+#EXTINF:10.000,
+0.ts
+#EXT-X-PROGRAM-DATE-TIME:2026-12-04T10:48:58.707Z
+#EXTINF:10.000,
+1.ts
+'''
+UNDATED = '''#EXTM3U
+#EXT-X-VERSION:6
+#EXT-X-TARGETDURATION:10
+#EXT-X-PLAYLIST-TYPE:EVENT
+#EXT-X-MEDIA-SEQUENCE:0
+#EXT-X-MAP:URI="init-0.mp4"
+#EXTINF:10.000,
+0.mp4
+#EXTINF:10.000,
+1.mp4
+'''
+AUDIO_DATED = '''#EXTM3U
+#EXT-X-VERSION:6
+#EXT-X-TARGETDURATION:10
+#EXT-X-PLAYLIST-TYPE:EVENT
+#EXT-X-MEDIA-SEQUENCE:0
+#EXT-X-MAP:URI="init-0.mp4"
+#EXT-X-PROGRAM-DATE-TIME:2026-12-03T17:05:54.823Z
+#EXTINF:10.000,
+0.mp4
+#EXT-X-PROGRAM-DATE-TIME:2026-12-03T17:06:04.823Z
+#EXTINF:10.000,
+1.mp4
+'''
+
+
+def twitch(video):
+    """http.request standing in for Twitch: the master playlist from usher, `video` for a rendition's."""
+    return lambda url, **kw: (200, (MASTER if url.startswith('https://usher/') else video).encode())
+
+
 @pytest.fixture
 def fake_twitch(monkeypatch):
     asked = []
     monkeypatch.setattr(playback, 'video_url', lambda video_id, audio_only=False: asked.append(audio_only) or
                         'https://usher/vod/%s.m3u8' % video_id)
-    monkeypatch.setattr(http, 'request', lambda url, **kw: (200, MASTER.encode()))
+    monkeypatch.setattr(http, 'request', twitch(DATED))
     monkeypatch.setattr(players, 'stream_item',
                         lambda url, live, from_start=False, player=None: xbmcgui.ListItem(path=url))
     return asked
@@ -162,6 +208,68 @@ def test_past_broadcast_renditions_are_not_relayed(monkeypatch, fake_twitch):
     monkeypatch.setattr(manifests, 'publish', lambda playlist: published.append(playlist) or 'http://local/x')
     play('video=123')
     assert 'URI="https://cdn/audio_only/index.m3u8"' in published[0]
+
+
+# Past broadcasts whose video isn't dated (issue #733): the audio is served without its dates
+def test_undated_past_broadcast_gets_its_audio_served_without_dates(monkeypatch, fake_twitch):
+    monkeypatch.setattr(http, 'request', twitch(UNDATED))
+    monkeypatch.setattr(manifests, 'wanted', lambda: True)
+    published = []
+    monkeypatch.setattr(manifests, 'publish', lambda playlist: published.append(playlist) or 'http://local/x')
+    play('video=123')
+    audio = hls.unquoted(hls.attributes(published[0].splitlines()[2]))['URI']
+    assert '/%s/' % manifests.VOD_AUDIO in audio
+    assert 'https://cdn/1080p60/index.m3u8' in published[0]  # the video still comes from Twitch
+
+
+def test_chosen_rendition_decides_whether_the_audio_is_served(monkeypatch):
+    checked = []
+    monkeypatch.setattr(http, 'request', lambda url, **kw: checked.append(url) or (200, UNDATED.encode()))
+    assert manifests.vod_audio_address(MASTER, keep='https://cdn/720p60/index.m3u8') is manifests.vod_audio
+    assert checked == ['https://cdn/720p60/index.m3u8']
+
+
+def test_unreadable_video_playlist_leaves_the_audio_as_it_is(monkeypatch):
+    def refuse(url, **kw):
+        raise http.HTTPError(403)
+    monkeypatch.setattr(http, 'request', refuse)
+    assert manifests.vod_audio_address(MASTER) is None
+
+
+def test_undated_drops_the_dates_and_makes_the_addresses_absolute():
+    lines = hls.undated(AUDIO_DATED, 'https://cdn/audio_only/index-dvr.m3u8').splitlines()
+    assert not [line for line in lines if line.startswith('#EXT-X-PROGRAM-DATE-TIME')]
+    assert '#EXT-X-MAP:URI="https://cdn/audio_only/init-0.mp4"' in lines
+    assert [line for line in lines if not line.startswith('#')] == ['https://cdn/audio_only/0.mp4',
+                                                                     'https://cdn/audio_only/1.mp4']
+
+
+def test_undated_states_the_first_segment_a_little_shorter():
+    # so a seek finds the audio segment the video continues in, not the one before it
+    durations = [line for line in hls.undated(AUDIO_DATED, 'https://cdn/a/index.m3u8').splitlines()
+                 if line.startswith('#EXTINF:')]
+    assert durations == ['#EXTINF:%.3f,' % (10 - hls.AUDIO_LEAD), '#EXTINF:10.000,']
+
+
+def test_undated_leaves_a_short_first_segment_as_it_is():
+    playlist = '#EXTM3U\n#EXTINF:0.300,\na.mp4\n#EXTINF:10.000,\nb.mp4\n'
+    assert '#EXTINF:0.300,' in hls.undated(playlist, 'https://cdn/a/index.m3u8')
+
+
+def test_vod_audio_is_served_without_dates_on_every_fetch(monkeypatch):
+    fetched = []
+    monkeypatch.setattr(http, 'request', lambda url, **kw: fetched.append(url) or (200, AUDIO_DATED.encode()))
+    server = localserver.start()
+    try:
+        url = manifests.vod_audio('https://cdn/audio_only/index-dvr.m3u8')
+        assert '/%s/' % manifests.VOD_AUDIO in url
+        for _ in range(2):  # a recording still in progress grows: Twitch is asked every time
+            with urllib.request.urlopen(url) as reply:
+                body = reply.read().decode()
+            assert 'PROGRAM-DATE-TIME' not in body and 'https://cdn/audio_only/0.mp4' in body
+        assert fetched == ['https://cdn/audio_only/index-dvr.m3u8'] * 2
+    finally:
+        localserver.stop(server)
 
 
 # Live playlists: Twitch's ad breaks, as InputStream Adaptive needs them numbered
