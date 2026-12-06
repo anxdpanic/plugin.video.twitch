@@ -208,7 +208,8 @@ def _rewritten(master_url, choose, live):
     _, body = http.request(master_url)
     master = body.decode('utf-8', 'replace')
     keep = quality.choose_from(master) if choose else None
-    playlist = manifests.split_audio(master, keep, manifests.relayed if live else None)
+    audio = None if live else manifests.vod_audio_address(master, keep)
+    playlist = manifests.split_audio(master, keep, manifests.relayed if live else None, audio)
     return manifests.publish(playlist) if playlist else None
 
 

@@ -6,6 +6,7 @@ A master playlist lists the renditions (#EXT-X-STREAM-INF, then the rendition's 
 (#EXT-X-MEDIA). A media playlist lists a rendition's segments; a live one is a window that moves on as the
 stream does."""
 import re
+from urllib.parse import urljoin
 
 ATTRIBUTE = re.compile(r'([A-Z0-9-]+)=("[^"]*"|[^,]*)')
 STREAM_INF = '#EXT-X-STREAM-INF:'
@@ -13,6 +14,10 @@ MEDIA = '#EXT-X-MEDIA:'
 MEDIA_SEQUENCE = '#EXT-X-MEDIA-SEQUENCE:'
 DISCONTINUITY = '#EXT-X-DISCONTINUITY'
 DISCONTINUITY_SEQUENCE = '#EXT-X-DISCONTINUITY-SEQUENCE:'
+PROGRAM_DATE_TIME = '#EXT-X-PROGRAM-DATE-TIME:'
+EXTINF = '#EXTINF:'
+AUDIO_LEAD = 0.2  # seconds undated() takes off the first audio segment's stated length, so seeks line up
+MAP_URI = re.compile(r'^(#EXT-X-MAP:.*URI=")([^"]*)(".*)$')
 
 
 def attributes(line):
@@ -75,3 +80,45 @@ class Discontinuities:
         at = next((i + 1 for i, line in enumerate(lines) if line.startswith(MEDIA_SEQUENCE)), 1)
         lines.insert(at, DISCONTINUITY_SEQUENCE + str(gone))
         return '\n'.join(lines) + '\n'
+
+
+def dated(playlist):
+    """Whether a media playlist ties its segments to the clock (#EXT-X-PROGRAM-DATE-TIME)."""
+    return PROGRAM_DATE_TIME in playlist
+
+
+def undated(playlist, base):
+    """A media playlist without its #EXT-X-PROGRAM-DATE-TIME lines, its segment and #EXT-X-MAP addresses made
+    absolute against `base` (it is served from elsewhere).
+
+    Twitch's fragmented MP4 past broadcasts date only the audio-only rendition's segments, not the video's.
+    InputStream Adaptive plays a past broadcast's playlists like a live stream's (#EXT-X-PLAYLIST-TYPE:EVENT)
+    and then never lines the audio up with the video: no sound at all ("CVideoPlayerAudio::Process - stream
+    stalled", issue #733). Without the dates on either side it plays both.
+
+    The first segment is also said to be AUDIO_LEAD shorter. The audio segments start a few milliseconds after
+    the video's, and Adaptive places them about 0.1 s later still; seeking, it then takes the audio segment
+    before the one the video starts in, and picture (and sound) come only once some 10 s of audio are through.
+    With every audio segment placed a little earlier, both start at the same place. Only where segments are
+    looked up for a seek changes; the timestamps in the files, which keep the two in sync, are left alone."""
+    lines, first = [], True
+    for line in playlist.splitlines():
+        if line.startswith(PROGRAM_DATE_TIME):
+            continue
+        if first and line.startswith(EXTINF):
+            first = False
+            duration, _, title = line[len(EXTINF):].partition(',')
+            try:
+                seconds = float(duration)
+            except ValueError:
+                seconds = 0
+            if seconds > 2 * AUDIO_LEAD:
+                line = '%s%.3f,%s' % (EXTINF, seconds - AUDIO_LEAD, title)
+        if line and not line.startswith('#'):
+            line = urljoin(base, line.strip())
+        else:
+            match = MAP_URI.match(line)
+            if match:
+                line = match.group(1) + urljoin(base, match.group(2)) + match.group(3)
+        lines.append(line)
+    return '\n'.join(lines) + '\n'

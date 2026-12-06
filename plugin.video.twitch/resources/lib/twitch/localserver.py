@@ -5,7 +5,9 @@ playlist only from an address). It serves what manifests stores, and nothing els
 
   /manifests/<name>.m3u8  a rewritten master playlist, as stored
   /relay/<name>.m3u8      a live rendition's playlist, fetched from Twitch on every request and given back
-                          with its discontinuities numbered (hls.Discontinuities)"""
+                          with its discontinuities numbered (hls.Discontinuities)
+  /vodaudio/<name>.m3u8   a past broadcast's audio-only playlist, fetched from Twitch on every request and given
+                          back without its dates (hls.undated)"""
 import os
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -49,6 +51,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._playlist(_read(name, '.m3u8'))
         elif folder == manifests.RELAY:
             self._relay(name, _read(name, '.url'))
+        elif folder == manifests.VOD_AUDIO:
+            self._vod_audio(_read(name, '.url'))
         else:
             self.send_error(404)
 
@@ -73,6 +77,17 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_error(exc.status or 502)  # Adaptive tries again
             return
         self._playlist(self.server.numbering(name).number(body.decode('utf-8', 'replace')))
+
+    def _vod_audio(self, url):
+        if url is None:
+            self.send_error(404)
+            return
+        try:
+            _, body = http.request(url.strip())
+        except http.HTTPError as exc:
+            self.send_error(exc.status or 502)  # Adaptive tries again
+            return
+        self._playlist(hls.undated(body.decode('utf-8', 'replace'), url.strip()))
 
     def log_request(self, code='-', size='-'):
         """Not every request: a live stream asks for its playlists every couple of seconds."""
