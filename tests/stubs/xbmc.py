@@ -26,6 +26,13 @@ def getCondVisibility(condition):  # noqa: N802
     return CONDITIONS.get(condition, False)
 
 
+INFO_LABELS = {}
+
+
+def getInfoLabel(label):  # noqa: N802
+    return INFO_LABELS.get(label, '')
+
+
 # Kodi's own strings, worded as Kodi 21 ships them.
 LOCALIZED = {222: 'Cancel', 12021: 'Play from beginning', 12022: 'Resume from {0:s}'}
 

@@ -7,11 +7,15 @@ Every kind of list has fetch(params, after) -> (items, cursor or None). GraphQL 
 query text on its own, so a page can send the first batches of all its lists in one request.
 
 Arguments go into the query text as JSON literals rather than variables, so no query has to name Twitch's
-argument types."""
+argument types.
+
+The browsing lists (top live channels, a category's live channels, clips and videos) can be narrowed to one
+language (the 'language' setting). Twitch filters by the channel's language, so a channel that is set to German
+but streaming in English stays in a German list."""
 import json
 import time
 
-from . import describe, gql, helix, parser
+from . import describe, gql, helix, kodi, parser
 
 # Fields asked for each kind of node. Pictures come at full HD for fanart; the tiles use a smaller copy of
 # the same address (see parser).
@@ -28,6 +32,7 @@ GAME = 'id name displayName viewersCount boxArtURL(width:570,height:760) tags(ta
 SCHEDULE = ('login displayName profileImageURL(width:600) offlineImageURL channel{schedule{segments{id title startAt '
             'endAt isCancelled categories{name displayName boxArtURL(width:570,height:760)}}}}')
 
+ALL_LANGUAGES = 'all'  # the setting's value for no filter
 PAGE_SIZE = 24
 SCHEDULE_SIZE = 12  # coming streams shown on a channel's page
 
@@ -35,6 +40,27 @@ SCHEDULE_SIZE = 12  # coming streams shown on a channel's page
 def literal(value):
     """A value as a GraphQL literal: JSON's strings, numbers and lists are valid GraphQL."""
     return json.dumps(value)
+
+
+def language():
+    """The language the browsing lists are narrowed to: a code like 'de', or '' for every language."""
+    code = kodi.setting_string('language').strip().lower()
+    return '' if code == ALL_LANGUAGES else code
+
+
+def _in_language(argument, quoted=False):
+    """',<argument>:[DE]' for the language the lists are narrowed to ('["de"]' when `quoted`: past broadcasts
+    take the code as text, the others as Twitch's enum); '' for every language."""
+    code = language()
+    if not code:
+        return ''
+    return ',%s:[%s]' % (argument, literal(code) if quoted else code.upper())
+
+
+def _top_options():
+    """',options:{broadcasterLanguages:[DE]}' for the top live channels in one language; '' for all."""
+    narrowed = _in_language('broadcasterLanguages')
+    return ',options:{%s}' % narrowed[1:] if narrowed else ''
 
 
 def _args(first, after):
@@ -159,13 +185,17 @@ def _read_schedule(data, now=None):
 
 
 LISTS = {
-    'top_streams': List(lambda p, a: 'query{streams(%s)%s}' % (a, _connection(STREAM)), ('streams',), parser.live),
+    'top_streams': List(lambda p, a: 'query{streams(%s%s)%s}' % (a, _top_options(), _connection(STREAM)),
+                        ('streams',), parser.live),
     'top_games': List(lambda p, a: 'query{games(%s)%s}' % (a, _connection(GAME)), ('games',), parser.category),
-    'game_streams': List(lambda p, a: _game(p['name'], 'streams(%s,options:{sort:VIEWER_COUNT})%s'
-                                         % (a, _connection(STREAM))), ('game', 'streams'), parser.live),
-    'game_clips': List(lambda p, a: _game(p['name'], 'clips(%s,criteria:{period:LAST_WEEK})%s'
-                                       % (a, _connection(CLIP))), ('game', 'clips'), parser.clip),
-    'game_videos': List(lambda p, a: _game(p['name'], 'videos(%s,sort:VIEWS)%s' % (a, _connection(VIDEO))),
+    'game_streams': List(lambda p, a: _game(p['name'], 'streams(%s,options:{sort:VIEWER_COUNT%s})%s'
+                                         % (a, _in_language('broadcasterLanguages'), _connection(STREAM))),
+                         ('game', 'streams'), parser.live),
+    'game_clips': List(lambda p, a: _game(p['name'], 'clips(%s,criteria:{period:LAST_WEEK%s})%s'
+                                       % (a, _in_language('languages'), _connection(CLIP))),
+                       ('game', 'clips'), parser.clip),
+    'game_videos': List(lambda p, a: _game(p['name'], 'videos(%s,sort:VIEWS%s)%s'
+                                        % (a, _in_language('languages', quoted=True), _connection(VIDEO))),
                         ('game', 'videos'), parser.video),
     'channel_live': List(lambda p, a: _user(p['login'], 'login displayName profileImageURL(width:600) stream{%s}'
                                          % USER_STREAM), read=_read_channel_live),

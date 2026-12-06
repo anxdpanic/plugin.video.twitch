@@ -131,8 +131,10 @@ def _fetch(desc, specs):
 
 
 def _cache_key(*parts):
-    """A cache key of the active account (pages differ between accounts) and the parts given."""
-    return (auth.active_account()[0] or 'guest') + ':' + json.dumps(parts, sort_keys=True)
+    """A cache key of the active account and the lists' language (pages differ with either) and the parts
+    given."""
+    return '%s:%s:%s' % (auth.active_account()[0] or 'guest', lists.language() or lists.ALL_LANGUAGES,
+                         json.dumps(parts, sort_keys=True))
 
 
 def _cached_fetch(desc, specs, use_cache):

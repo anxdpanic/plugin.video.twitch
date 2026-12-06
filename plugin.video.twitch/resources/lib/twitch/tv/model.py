@@ -61,6 +61,11 @@ class Screen:
         live and the previews have moved on since)."""
         return self._clock() - self.opened_at > max_age
 
+    def expire(self):
+        """Count the screen as stale from now on, so it is loaded again when next shown (a setting that
+        changes what it lists has changed)."""
+        self.opened_at = float('-inf')
+
     def _matching_row(self, old_row, old_index):
         """The row of this screen that shows what `old_row` of an earlier copy showed: the shelf of the same
         title, or for a single list (rows cut without titles) the row at the same place."""

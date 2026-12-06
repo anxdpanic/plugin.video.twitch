@@ -65,6 +65,14 @@ def setting_int(key):
         return 0
 
 
+def setting_string(key):
+    """A text setting; '' when it isn't set."""
+    try:
+        return ADDON.getSetting(key) or ''
+    except (RuntimeError, TypeError):
+        return ''
+
+
 def language_name(code):
     """'en' -> 'English', in English as Kodi names it; the code itself when Kodi doesn't know it."""
     try:

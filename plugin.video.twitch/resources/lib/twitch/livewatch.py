@@ -121,9 +121,10 @@ class LivePlayer(xbmc.Player):
                                           xbmcgui.NOTIFICATION_INFO, 5000)
 
 
-def run():
-    """The service: check the watched stream every CHECK seconds until Kodi closes."""
+def run(monitor=None):
+    """The service: check the watched stream every CHECK seconds until Kodi closes (`monitor`, a
+    xbmc.Monitor, says when)."""
     player = LivePlayer()
-    monitor = xbmc.Monitor()
+    monitor = monitor or xbmc.Monitor()
     while not monitor.waitForAbort(CHECK):
         player.check()
