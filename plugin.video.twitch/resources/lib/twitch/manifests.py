@@ -50,17 +50,18 @@ def wanted():
 
 
 # The audio as a track of its own
-def _codecs(attrs):
+def codecs(attrs):
+    """The codecs a rendition lists (its CODECS attribute)."""
     return attrs.get('CODECS', '').strip('"').split(',')
 
 
 def _is_video(attrs):
-    return any(codec.startswith(VIDEO_CODECS) for codec in _codecs(attrs))
+    return any(codec.startswith(VIDEO_CODECS) for codec in codecs(attrs))
 
 
 def _video_only(attrs):
     """A video rendition's attributes with only its video codec, and the audio taken from the audio group."""
-    video = [codec for codec in _codecs(attrs) if codec.startswith(VIDEO_CODECS)]
+    video = [codec for codec in codecs(attrs) if codec.startswith(VIDEO_CODECS)]
     changed = dict(attrs, CODECS='"%s"' % ','.join(video), AUDIO='"%s"' % AUDIO_GROUP)
     return ','.join('%s=%s' % item for item in changed.items())
 

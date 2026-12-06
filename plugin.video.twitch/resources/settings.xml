@@ -134,6 +134,11 @@
                     </constraints>
                     <control type="spinner" format="string"/>
                 </setting>
+                <setting id="restore_muted" type="boolean" label="30188" help="30189">
+                    <level>0</level>
+                    <default>true</default>
+                    <control type="toggle"/>
+                </setting>
                 <setting id="ask_quality" type="boolean" label="30086">
                     <level>0</level>
                     <default>false</default>
