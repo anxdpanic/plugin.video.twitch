@@ -3,7 +3,8 @@
 """The TV window's tiles and rail entries, from the pages' items.
 
 A tile is a ListItem whose properties the window's layout (resources/tv/twitch-tv.xml) reads: 'plot' (the
-details text), 'badge' and 'badge_color' (LIVE or a length), and one of 'round' (a channel's picture),
+details text), 'badge' and 'badge_color' (LIVE or a length, at the picture's bottom right), 'overlay' (viewers
+or views, at its bottom left), and one of 'round' (a channel's picture),
 'poster' (upright box art), 'icon_tile' or 'text_tile' for how the picture is drawn."""
 import os
 
@@ -44,6 +45,7 @@ def media_tile(item):
     li.setLabel2(describe.meta_line(item))
     li.setArt({'thumb': item['thumb'], 'fanart': item['fanart'] or item['thumb']})
     li.setProperty('plot', describe.plot(item))
+    li.setProperty('overlay', describe.overlay(item))
     if item['kind'] == 'live':
         _badge(li, kodi.string(30039), LIVE_COLOR)
     elif item.get('duration'):

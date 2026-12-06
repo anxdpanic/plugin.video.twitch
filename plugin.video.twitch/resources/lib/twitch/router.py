@@ -180,11 +180,14 @@ def _set_info(li, item):
         tag.setDuration(item['duration'])
     if item.get('published'):
         tag.setPremiered(item['published'][:10])
+    # Kodi shows a listing's second label only through a label mask (see Plugin._finish), and a plugin's own
+    # line has no mask of its own: it goes in the production code, which views don't otherwise show.
+    tag.setProductionCode(describe.listing_line(item))
 
 
 def list_item(item):
     """A listing's entry for an item, and whether it is a folder."""
-    li = xbmcgui.ListItem(_label(item), describe.meta_line(item), offscreen=True)
+    li = xbmcgui.ListItem(_label(item), describe.listing_line(item), offscreen=True)
     li.setArt(_art(item))
     _set_info(li, item)
     if item['kind'] in PLAYABLE:
@@ -302,8 +305,11 @@ class Plugin:
             xbmcplugin.endOfDirectory(self.handle, succeeded=succeeded, cacheToDisc=cache)
 
     def _finish(self):
-        """Finish a listing of Twitch's items, for views made for videos."""
+        """Finish a listing of Twitch's items, for views made for videos: in Twitch's order, each with its
+        label and, beside it, the item's short line (the production code, see _set_info). Without a sort
+        method Kodi sorts by date, and puts the (missing) date beside the label."""
         xbmcplugin.setContent(self.handle, 'videos')
+        xbmcplugin.addSortMethod(self.handle, xbmcplugin.SORT_METHOD_UNSORTED, labelMask='%L', label2Mask='%P')
         self._end()
 
     @staticmethod
