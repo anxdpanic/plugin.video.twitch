@@ -36,10 +36,25 @@ def test_uptime():
 
 def test_meta_lines(english):
     english(30039, 30040, 30041, 30042)
-    assert describe.meta_line(parser.live(STREAM)) == 'Runner • 42K viewers'
+    # on a tile: who and what; the viewers or views go on the picture
+    assert describe.meta_line(parser.live(STREAM)) == 'Runner • Celeste'
+    assert describe.overlay(parser.live(STREAM)) == '42K viewers'
     assert describe.meta_line(parser.channel(USER)) == '12K followers'
+    assert describe.overlay(parser.channel(USER)) == ''
     assert describe.meta_line(parser.category(GAME)) == '3.2K viewers'
-    assert describe.meta_line(parser.video(VIDEO)).startswith('Runner • 228K views • ')
+    video = parser.video(VIDEO)
+    assert describe.meta_line(video).startswith('Runner • ')
+    assert describe.meta_line(video).endswith(' • ' + video['game_title'])
+    assert describe.overlay(video) == '228K views'
+
+
+def test_listing_lines(english):
+    """Beside a listing's label, which names a live stream's channel already: category and counts."""
+    english(30040, 30041, 30042)
+    assert describe.listing_line(parser.live(STREAM)) == 'Celeste • 42K viewers'
+    video = parser.video(VIDEO)
+    assert describe.listing_line(video).startswith('%s • 228K views • ' % video['game_title'])
+    assert describe.listing_line(parser.channel(USER)) == '12K followers'
 
 
 def test_plots(english):

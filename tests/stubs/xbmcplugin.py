@@ -5,6 +5,7 @@ ITEMS = []
 ENDED = []
 RESOLVED = []
 CONTENT = []
+SORTS = []
 
 
 def reset():
@@ -12,6 +13,7 @@ def reset():
     del ENDED[:]
     del RESOLVED[:]
     del CONTENT[:]
+    del SORTS[:]
 
 
 def addDirectoryItem(handle, url, listitem, isFolder=False, totalItems=0):  # noqa: N802,N803 (Kodi API)
@@ -32,4 +34,4 @@ def setContent(handle, content):  # noqa: N802
 
 
 def addSortMethod(handle, sortMethod, labelMask='', label2Mask=''):  # noqa: N802,N803
-    pass
+    SORTS.append((sortMethod, labelMask, label2Mask))

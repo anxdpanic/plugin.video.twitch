@@ -162,10 +162,13 @@ def _scheduled_meta(item):
     return span(item['start'], item['end']) if item['untitled'] else when(item['start'], item['end'])
 
 
+# On a TV tile the viewers or views are on the picture (overlay); a listing has no picture to put them on.
+# A video's age comes before its category: a long line is cut at its end, and a category's own rows (where
+# every video has the same one) would otherwise lose the age.
 META_LINES = {
-    'live': lambda item: _join([item['channel'], viewers(item['viewers'])]),
-    'video': lambda item: _join([item['channel'], views(item['views']), age(item['published'])]),
-    'clip': lambda item: _join([item['channel'], views(item['views']), age(item['published'])]),
+    'live': lambda item: _join([item['channel'], item['game_title']]),
+    'video': lambda item: _join([item['channel'], age(item['published']), item['game_title']]),
+    'clip': lambda item: _join([item['channel'], age(item['published']), item['game_title']]),
     'channel': _channel_meta,
     'category': lambda item: viewers(item['viewers']) if item['viewers'] else '',
     'scheduled': _scheduled_meta,
@@ -176,6 +179,31 @@ def meta_line(item):
     """The short line under a tile's title ('' for kinds that have none)."""
     line = META_LINES.get(item['kind'])
     return line(item) if line else ''
+
+
+def overlay(item):
+    """What a TV tile shows on its picture: '1.2K viewers' for a live stream, '228K views' for a past
+    broadcast or clip; '' for the rest."""
+    if item['kind'] == 'live':
+        return viewers(item['viewers'])
+    if item['kind'] in ('video', 'clip'):
+        return views(item['views'])
+    return ''
+
+
+# The line beside a listing's label (the channel is in the label of a live stream)
+LISTING_LINES = {
+    'live': lambda item: _join([item['game_title'], viewers(item['viewers'])]),
+    'video': lambda item: _join([item['game_title'], views(item['views']), age(item['published'])]),
+    'clip': lambda item: _join([item['game_title'], views(item['views']), age(item['published'])]),
+}
+
+
+def listing_line(item):
+    """The short line beside a listing's label: 'Celeste • 1.2K viewers' for a live stream, the tile's line
+    for kinds other than streams and videos."""
+    line = LISTING_LINES.get(item['kind'])
+    return line(item) if line else meta_line(item)
 
 
 # The details text, by kind of item

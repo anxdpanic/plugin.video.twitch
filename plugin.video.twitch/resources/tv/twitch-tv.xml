@@ -291,6 +291,19 @@
                 <label>$INFO[Window.Property(busy)]</label>
             </control>
         </control>
+        <control type="label">
+            <!-- Kodi's clock, as its own screens show it. -->
+            <left>1500</left>
+            <top>24</top>
+            <width>380</width>
+            <height>48</height>
+            <font>@font:screen_title@</font>
+            <align>right</align>
+            <aligny>center</aligny>
+            <textcolor>FFFFFFFF</textcolor>
+            <shadowcolor>FF000000</shadowcolor>
+            <label>$INFO[System.Time]</label>
+        </control>
     </controls>
 
     <!-- Snippets, pasted in by tv/skin.py where @include:<name>@ appears. -->
@@ -378,6 +391,26 @@
                 <aligny>center</aligny>
                 <textcolor>FFFFFFFF</textcolor>
                 <label>$INFO[ListItem.Property(badge)]</label>
+            </control>
+        </control>
+        <control type="group">
+            <!-- Viewers or views, at the picture's bottom left as on Twitch's own lists. -->
+            <left>30</left>
+            <top>190</top>
+            <visible>!String.IsEmpty(ListItem.Property(overlay))</visible>
+            <control type="image">
+                <width>180</width>
+                <height>36</height>
+                <texture border="16" colordiffuse="CC000000">@media@/rounded.png</texture>
+            </control>
+            <control type="label">
+                <width>180</width>
+                <height>36</height>
+                <font>@font:badge@</font>
+                <align>center</align>
+                <aligny>center</aligny>
+                <textcolor>FFFFFFFF</textcolor>
+                <label>$INFO[ListItem.Property(overlay)]</label>
             </control>
         </control>
         <control type="label">
