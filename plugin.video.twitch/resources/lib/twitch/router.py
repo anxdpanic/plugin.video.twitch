@@ -28,6 +28,7 @@ from . import (
     quality,
     signin,
     subscribe,
+    unmute,
 )
 
 BASE = 'plugin://%s/' % kodi.ADDON_ID
@@ -205,13 +206,29 @@ def _clip_item(url):
     return li
 
 
-def _rewritten(master_url, choose, live):
+def _restored_audio(master, undated):
+    """The audio address for a past broadcast with its muted parts' sound restored (unmute), when the setting
+    is on and Twitch still has originals; None otherwise. A failure here only costs the restored sound."""
+    if not kodi.setting_bool('restore_muted'):
+        return None
+    try:
+        url = unmute.restored_audio(master, undated)
+    except http.HTTPError as exc:
+        kodi.log('restoring muted sound failed: %s' % exc)
+        return None
+    return (lambda audio_url: url) if url else None
+
+
+def _rewritten(master_url, choose, live, from_start=False):
     """The local address of Twitch's master playlist rewritten for Adaptive (manifests), keeping only the
-    rendition the viewer picks when `choose`; None when there is nothing to rewrite."""
+    rendition the viewer picks when `choose`; None when there is nothing to rewrite. A finished past broadcast
+    also gets its muted parts' sound back where it can (not a recording in progress: its playlist still grows)."""
     _, body = http.request(master_url)
     master = body.decode('utf-8', 'replace')
     keep = quality.choose_from(master) if choose else None
     audio = None if live else manifests.vod_audio_address(master, keep)
+    if not live and not from_start:
+        audio = _restored_audio(master, undated=audio is not None) or audio
     playlist = manifests.split_audio(master, keep, manifests.relayed if live else None, audio)
     return manifests.publish(playlist) if playlist else None
 
@@ -223,7 +240,7 @@ def _hls(master_url, choose, live, from_start=False):
     picks."""
     player = players.chosen(live)
     if player == players.ADAPTIVE and manifests.wanted():
-        url = _rewritten(master_url(True), choose, live)
+        url = _rewritten(master_url(True), choose, live, from_start)
         if url:
             return players.stream_item(url, live, from_start, player)
     url = master_url(False)

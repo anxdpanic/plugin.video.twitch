@@ -17,6 +17,9 @@ and clips, in Kodi's own folders or in a full-screen TV interface. It targets Ko
 - **Playback:** live streams and past broadcasts as HLS, clips as MP4. Live streams play through
   InputStream Adaptive or, by choice, InputStream FFmpeg Direct; everything else through Adaptive.
   Optional H.265 and AV1, and an option to choose the quality each time.
+- **Muted parts of past broadcasts:** while Twitch still keeps the original segments it muted (hours, at
+  most a day or two after a broadcast ends), the audio track plays them with their sound (setting, on by
+  default; InputStream Adaptive).
 - **Text and art:** full-HD fanart; characters the skin's fonts can't draw (emoji, text faces, scripts the
   font lacks) are left out of titles instead of showing as boxes.
 

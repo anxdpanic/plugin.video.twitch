@@ -589,3 +589,11 @@ msgstr ""
 msgctxt "#30087"
 msgid "Higher-quality streams use H.265 or AV1. Only choose these if your device can decode them."
 msgstr ""
+
+msgctxt "#30188"
+msgid "Restore muted sound in past broadcasts"
+msgstr ""
+
+msgctxt "#30189"
+msgid "Plays muted parts of past broadcasts with their sound, while Twitch still has the originals."
+msgstr ""
