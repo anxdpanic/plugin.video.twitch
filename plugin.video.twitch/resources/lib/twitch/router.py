@@ -485,5 +485,8 @@ class Plugin:
 
 
 def run(argv):
-    """The plugin's entry point (default.py): argv is Kodi's (address, handle, query)."""
+    """The plugin's entry point (default.py): argv is Kodi's (address, handle, query). Settings are read
+    afresh each time: Kodi keeps the add-on loaded between runs (reuselanguageinvoker), and what it read
+    before may be out of date (the lists' language, say)."""
+    kodi.refresh()
     Plugin(argv).dispatch()

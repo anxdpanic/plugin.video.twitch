@@ -378,6 +378,154 @@ msgctxt "#30122"
 msgid "source"
 msgstr ""
 
+msgctxt "#30130"
+msgid "Lists"
+msgstr ""
+
+msgctxt "#30131"
+msgid "Language"
+msgstr ""
+
+msgctxt "#30132"
+msgid "Top live channels, and a category's live channels, clips and videos, in this language only. Following, channel pages and search show every language."
+msgstr ""
+
+msgctxt "#30133"
+msgid "All languages"
+msgstr ""
+
+msgctxt "#30140"
+msgid "English"
+msgstr ""
+
+msgctxt "#30141"
+msgid "Arabic"
+msgstr ""
+
+msgctxt "#30142"
+msgid "Bulgarian"
+msgstr ""
+
+msgctxt "#30143"
+msgid "Catalan"
+msgstr ""
+
+msgctxt "#30144"
+msgid "Chinese"
+msgstr ""
+
+msgctxt "#30145"
+msgid "Czech"
+msgstr ""
+
+msgctxt "#30146"
+msgid "Danish"
+msgstr ""
+
+msgctxt "#30147"
+msgid "Dutch"
+msgstr ""
+
+msgctxt "#30148"
+msgid "Finnish"
+msgstr ""
+
+msgctxt "#30149"
+msgid "French"
+msgstr ""
+
+msgctxt "#30150"
+msgid "German"
+msgstr ""
+
+msgctxt "#30151"
+msgid "Greek"
+msgstr ""
+
+msgctxt "#30152"
+msgid "Hindi"
+msgstr ""
+
+msgctxt "#30153"
+msgid "Hungarian"
+msgstr ""
+
+msgctxt "#30154"
+msgid "Indonesian"
+msgstr ""
+
+msgctxt "#30155"
+msgid "Italian"
+msgstr ""
+
+msgctxt "#30156"
+msgid "Japanese"
+msgstr ""
+
+msgctxt "#30157"
+msgid "Korean"
+msgstr ""
+
+msgctxt "#30158"
+msgid "Malay"
+msgstr ""
+
+msgctxt "#30159"
+msgid "Norwegian"
+msgstr ""
+
+msgctxt "#30160"
+msgid "Polish"
+msgstr ""
+
+msgctxt "#30161"
+msgid "Portuguese"
+msgstr ""
+
+msgctxt "#30162"
+msgid "Romanian"
+msgstr ""
+
+msgctxt "#30163"
+msgid "Russian"
+msgstr ""
+
+msgctxt "#30164"
+msgid "Slovak"
+msgstr ""
+
+msgctxt "#30165"
+msgid "Spanish"
+msgstr ""
+
+msgctxt "#30166"
+msgid "Swedish"
+msgstr ""
+
+msgctxt "#30167"
+msgid "Tagalog"
+msgstr ""
+
+msgctxt "#30168"
+msgid "Thai"
+msgstr ""
+
+msgctxt "#30169"
+msgid "Turkish"
+msgstr ""
+
+msgctxt "#30170"
+msgid "Ukrainian"
+msgstr ""
+
+msgctxt "#30171"
+msgid "Vietnamese"
+msgstr ""
+
+msgctxt "#30172"
+msgid "American Sign Language"
+msgstr ""
+
 msgctxt "#30080"
 msgid "General"
 msgstr ""

@@ -25,6 +25,53 @@
                     </control>
                 </setting>
             </group>
+            <group id="general_lists" label="30130">
+                <setting id="language" type="string" label="30131" help="30132">
+                    <level>0</level>
+                    <default>all</default>
+                    <constraints>
+                        <options>
+                            <option label="30133">all</option>
+                            <option label="30140">en</option>
+                            <option label="30141">ar</option>
+                            <option label="30142">bg</option>
+                            <option label="30143">ca</option>
+                            <option label="30144">zh</option>
+                            <option label="30145">cs</option>
+                            <option label="30146">da</option>
+                            <option label="30147">nl</option>
+                            <option label="30148">fi</option>
+                            <option label="30149">fr</option>
+                            <option label="30150">de</option>
+                            <option label="30151">el</option>
+                            <option label="30152">hi</option>
+                            <option label="30153">hu</option>
+                            <option label="30154">id</option>
+                            <option label="30155">it</option>
+                            <option label="30156">ja</option>
+                            <option label="30157">ko</option>
+                            <option label="30158">ms</option>
+                            <option label="30159">no</option>
+                            <option label="30160">pl</option>
+                            <option label="30161">pt</option>
+                            <option label="30162">ro</option>
+                            <option label="30163">ru</option>
+                            <option label="30164">sk</option>
+                            <option label="30165">es</option>
+                            <option label="30166">sv</option>
+                            <option label="30167">tl</option>
+                            <option label="30168">th</option>
+                            <option label="30169">tr</option>
+                            <option label="30170">uk</option>
+                            <option label="30171">vi</option>
+                            <option label="30172">asl</option>
+                        </options>
+                    </constraints>
+                    <control type="list" format="string">
+                        <heading>30131</heading>
+                    </control>
+                </setting>
+            </group>
         </category>
         <category id="playback" label="30081">
             <group id="playback_main">

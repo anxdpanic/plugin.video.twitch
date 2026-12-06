@@ -13,7 +13,7 @@ import traceback
 import xbmc
 import xbmcgui
 
-from .. import auth, follows, gql, http, kodi, pages, playback, router, signin, subscribe
+from .. import auth, follows, gql, http, kodi, lists, pages, playback, router, signin, subscribe
 from . import items, model
 
 RAIL = 100  # control ids in resources/tv/twitch-tv.xml
@@ -171,10 +171,23 @@ class TVWindow(xbmcgui.WindowXML):
             if signin.accounts_menu():
                 self._restart()
         elif entry['id'] == 'settings':
-            kodi.ADDON.openSettings()
-            kodi.refresh()
+            self._settings()
         else:
             self._push(_screen(entry['desc']), replace=True, entry=entry['id'])
+
+    def _settings(self):
+        """The add-on's settings. When the lists' language changed there, every open screen is loaded again
+        (the shown one at once, the others when they come back), rather than when they go stale."""
+        language = lists.language()
+        kodi.ADDON.openSettings()
+        kodi.refresh()
+        if lists.language() == language or not self.stack:
+            return
+        kodi.log("TV interface: the lists' language changed, loading the screens again")
+        for screen in self.stack:
+            screen.expire()
+        if not self._refresh_if_stale():
+            self._show_rows()
 
     # Screens
     @property
