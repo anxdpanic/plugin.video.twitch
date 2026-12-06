@@ -72,6 +72,42 @@
                     </control>
                 </setting>
             </group>
+            <group id="general_live_notify" label="30180">
+                <setting id="live_notify" type="boolean" label="30181">
+                    <level>0</level>
+                    <default>false</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="live_notify_audible" type="boolean" label="30182" parent="live_notify">
+                    <level>0</level>
+                    <default>false</default>
+                    <dependencies>
+                        <dependency type="visible" setting="live_notify">true</dependency>
+                    </dependencies>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="live_notify_at_start" type="boolean" label="30185" help="30187" parent="live_notify">
+                    <level>0</level>
+                    <default>true</default>
+                    <dependencies>
+                        <dependency type="visible" setting="live_notify">true</dependency>
+                    </dependencies>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="live_notify_group_start" type="boolean" label="30186" parent="live_notify_at_start">
+                    <level>0</level>
+                    <default>false</default>
+                    <dependencies>
+                        <dependency type="visible">
+                            <and>
+                                <condition setting="live_notify">true</condition>
+                                <condition setting="live_notify_at_start">true</condition>
+                            </and>
+                        </dependency>
+                    </dependencies>
+                    <control type="toggle"/>
+                </setting>
+            </group>
         </category>
         <category id="playback" label="30081">
             <group id="playback_main">

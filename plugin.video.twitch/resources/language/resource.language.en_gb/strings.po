@@ -526,6 +526,38 @@ msgctxt "#30172"
 msgid "American Sign Language"
 msgstr ""
 
+msgctxt "#30180"
+msgid "Live notifications"
+msgstr ""
+
+msgctxt "#30181"
+msgid "Notify when channels you follow go live"
+msgstr ""
+
+msgctxt "#30182"
+msgid "With sound"
+msgstr ""
+
+msgctxt "#30183"
+msgid "Started streaming %s"
+msgstr ""
+
+msgctxt "#30184"
+msgid "Is live now"
+msgstr ""
+
+msgctxt "#30185"
+msgid "Also for channels already live when Kodi starts"
+msgstr ""
+
+msgctxt "#30186"
+msgid "Combine those into a few notifications"
+msgstr ""
+
+msgctxt "#30187"
+msgid "Checked every 5 minutes while signed in. When off, only channels that go live later are notified."
+msgstr ""
+
 msgctxt "#30080"
 msgid "General"
 msgstr ""

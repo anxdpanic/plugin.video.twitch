@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 plugin.video.twitch
 """The add-on's background service, until Kodi closes: the local web server for rewritten playlists
-(localserver), the watch that stops ended live streams (livewatch), and a Twitch folder listed again when the
-lists' language changes."""
+(localserver), the watch that stops ended live streams (livewatch), the notifications of followed channels going live
+(livenotify), and a Twitch folder listed again when the lists' language changes."""
 import xbmc
 
-from . import kodi, lists, livewatch, localserver
+from . import kodi, lists, livenotify, livewatch, localserver
 
 
 class SettingsMonitor(xbmc.Monitor):
@@ -28,6 +28,7 @@ class SettingsMonitor(xbmc.Monitor):
 
 def run():
     server = localserver.start()
+    livenotify.start()
     try:
         livewatch.run(SettingsMonitor())
     finally:
