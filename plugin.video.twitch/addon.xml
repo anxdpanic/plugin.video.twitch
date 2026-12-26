@@ -21,7 +21,9 @@
         <website>https://github.com/anxdpanic/plugin.video.twitch</website>
         <source>https://github.com/anxdpanic/plugin.video.twitch</source>
         <news>v4.0.0~beta2
-- Save game-based playlists from channel pages, browse and manage them, and get notified of newly available episodes
+- Generate a playlist for a selected game from a channel page; find matching past broadcasts under Playlists, grouped by channel and game
+- Opening a saved playlist reports newly available episodes since the previous check, and won't repeat alerts for episodes already reported
+- Remove one, several or all saved playlists; empty playlists explain how to get started
 
 v4.0.0~beta1
 - Live streams play with picture and sound on InputStream Adaptive 22, and keep playing past ad breaks
