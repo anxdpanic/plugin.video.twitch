@@ -220,3 +220,102 @@ LISTS = {
 
 def get(key):
     return LISTS[key]
+
+
+def channel_game_videos(login, game, after=None):
+    """A page of a channel's past broadcasts, keeping those in `game`; the cursor still pages through all
+    broadcasts so older matches aren't missed."""
+    query = _user(login, 'videos(%s,type:ARCHIVE,sort:TIME)%s'
+                   % (_args(PAGE_SIZE, after), _connection(VIDEO)))
+    data = gql.query(query)
+    items, cursor = _page_of(_dig(data, ('user', 'videos')), parser.video)
+    return [item for item in items if item['game'] == game], cursor
+
+
+def all_channel_game_videos(login, game):
+    """Every past broadcast from a channel in `game`, following archive pages until they end."""
+    items = []
+    after = None
+    cursors = set()
+    while True:
+        batch, cursor = channel_game_videos(login, game, after)
+        items.extend(batch)
+        if not cursor or cursor in cursors:
+            return items
+        cursors.add(cursor)
+        after = cursor
+
+
+def channel_games(login):
+    """The distinct games in a channel's past broadcasts, their names, and the IDs of existing episodes."""
+    after = None
+    cursors = set()
+    games = {}
+    fields = 'id game{name displayName}'
+    while True:
+        query = _user(login, 'videos(%s,type:ARCHIVE,sort:TIME){edges{cursor node{%s}} pageInfo{hasNextPage}}'
+                      % (_args(PAGE_SIZE, after), fields))
+        connection = _dig(gql.query(query), ('user', 'videos'))
+        edges = [edge for edge in connection.get('edges') or [] if edge and edge.get('node')]
+        for edge in edges:
+            game = edge['node'].get('game') or {}
+            name = game.get('name') or ''
+            title = parser.clean(game.get('displayName') or name)
+            if name and title:
+                entry = games.setdefault(name, {'title': title, 'ids': [], 'seen': set()})
+                video_id = edge['node'].get('id')
+                if video_id and video_id not in entry['seen']:
+                    entry['ids'].append(video_id)
+                    entry['seen'].add(video_id)
+        page_info = connection.get('pageInfo') or {}
+        cursor = edges[-1].get('cursor') if edges else None
+        if not page_info.get('hasNextPage') or not cursor or cursor in cursors:
+            break
+        cursors.add(cursor)
+        after = cursor
+    result = [(name, entry['title'], entry['ids']) for name, entry in games.items()]
+    return sorted(result, key=lambda game: game[1].casefold())
+
+
+def game_art(names):
+    """The box-art URLs of games, fetched in one GraphQL batch and cached for a day."""
+    result = {}
+    missing = []
+    for name in dict.fromkeys(names):
+        cached = kodi.Cache.get('playlist-game-art:' + name, 24 * 60 * 60)
+        if cached is None:
+            missing.append(name)
+        else:
+            result[name] = cached
+    if missing:
+        queries = [('query{game(name:%s){boxArtURL(width:570,height:760)}}' % literal(name), None)
+                   for name in missing]
+        replies = gql.batch(queries)
+        for name, reply in zip(missing, replies):
+            art = ((reply.get('game') or {}).get('boxArtURL') or '')
+            kodi.Cache.set('playlist-game-art:' + name, art)
+            result[name] = art
+    return result
+
+
+def channel_avatars(logins):
+    """The broadcasters' profile-image URLs, queried in one batch and cached for a day."""
+    result = {}
+    missing = []
+    for login in dict.fromkeys(logins):
+        key = 'playlist-channel-avatar:' + login.casefold()
+        cached = kodi.Cache.get(key, 24 * 60 * 60)
+        if cached is None:
+            missing.append(login)
+        else:
+            result[login] = cached
+    if missing:
+        queries = [('query{user(login:%s){profileImageURL(width:600)}}' % literal(login), None)
+                   for login in missing]
+        replies = gql.batch(queries)
+        for login, reply in zip(missing, replies):
+            user = reply.get('user') or {}
+            avatar = user.get('profileImageURL') or ''
+            kodi.Cache.set('playlist-channel-avatar:' + login.casefold(), avatar)
+            result[login] = avatar
+    return result

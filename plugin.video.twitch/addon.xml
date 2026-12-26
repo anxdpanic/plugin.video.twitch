@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.twitch" name="Twitch" version="4.0.0~beta1" provider-name="anxdpanic">
+<addon id="plugin.video.twitch" name="Twitch" version="4.0.0~beta2" provider-name="anxdpanic">
     <requires>
         <import addon="xbmc.python" version="3.0.1"/>
         <import addon="inputstream.adaptive" version="21.0.0"/>
@@ -20,7 +20,10 @@
         <license>GPL-3.0-only</license>
         <website>https://github.com/anxdpanic/plugin.video.twitch</website>
         <source>https://github.com/anxdpanic/plugin.video.twitch</source>
-        <news>v4.0.0~beta1
+        <news>v4.0.0~beta2
+- Save game-based playlists from channel pages, browse and manage them, and get notified of newly available episodes
+
+v4.0.0~beta1
 - Live streams play with picture and sound on InputStream Adaptive 22, and keep playing past ad breaks
 - Past broadcasts play with sound and can be seeked on InputStream Adaptive 22
 - A live stream stops when the broadcaster ends it

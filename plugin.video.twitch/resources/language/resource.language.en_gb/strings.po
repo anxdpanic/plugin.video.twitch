@@ -378,6 +378,14 @@ msgctxt "#30122"
 msgid "source"
 msgstr ""
 
+msgctxt "#30126"
+msgid "Playlists"
+msgstr ""
+
+msgctxt "#30129"
+msgid "Choose a game"
+msgstr ""
+
 msgctxt "#30130"
 msgid "Lists"
 msgstr ""
@@ -392,6 +400,66 @@ msgstr ""
 
 msgctxt "#30133"
 msgid "All languages"
+msgstr ""
+
+msgctxt "#30134"
+msgid "Generate playlists"
+msgstr ""
+
+msgctxt "#30135"
+msgid "Generated the %s playlist for %s."
+msgstr ""
+
+msgctxt "#30136"
+msgid "The %s playlist for %s is already saved."
+msgstr ""
+
+msgctxt "#30137"
+msgid "Remove playlists"
+msgstr ""
+
+msgctxt "#30138"
+msgid "Remove all playlists for %s?"
+msgstr ""
+
+msgctxt "#30139"
+msgid "Removed %d playlists for %s."
+msgstr ""
+
+msgctxt "#30190"
+msgid "Remove all"
+msgstr ""
+
+msgctxt "#30191"
+msgid "Remove one"
+msgstr ""
+
+msgctxt "#30192"
+msgid "Select multiple"
+msgstr ""
+
+msgctxt "#30193"
+msgid "Remove the %s playlist for %s?"
+msgstr ""
+
+msgctxt "#30194"
+msgid "Remove %d selected playlists for %s?"
+msgstr ""
+
+msgctxt "#30195"
+msgid "Open a streamer's channel page, choose Generate playlists, then select a game. Saved playlists will appear here."
+msgstr ""
+
+msgctxt "#30196"
+msgid "New episode added to %s:\n%s"
+msgstr ""
+
+msgctxt "#30197"
+msgid "Added %d new episodes to %s:\n%s"
+msgstr ""
+
+msgctxt "#30198"
+msgid "...and %d more"
 msgstr ""
 
 msgctxt "#30140"
