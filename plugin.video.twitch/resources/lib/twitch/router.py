@@ -20,11 +20,13 @@ from . import (
     gql,
     http,
     kodi,
+    lists,
     livewatch,
     manifests,
     pages,
     playback,
     players,
+    playlists,
     quality,
     signin,
     subscribe,
@@ -36,7 +38,8 @@ INLINE_MAX = 1  # a shelf this short is shown in place, not as a folder (a chann
 PLAYABLE = ('live', 'video', 'clip')
 CHANNEL_ITEMS = PLAYABLE + ('channel',)  # items about one channel: they get follow and subscribe entries
 MENU_ART = {'home': 'live_channels.png', 'following': 'following.png', 'categories': 'games.png',
-            'search': 'search.png', 'accounts': 'channels.png', 'settings': 'settings.png'}
+            'search': 'search.png', 'playlists': 'playlists.png', 'accounts': 'channels.png',
+            'settings': 'settings.png'}
 ROUTE_ERRORS = (gql.GQLError, http.HTTPError, auth.AuthError, playback.PlaybackError)
 SETTINGS = 5  # Kodi's "Settings"
 
@@ -147,8 +150,8 @@ def _subscribe_entry(item):
 
 def _context_menu(item):
     """The context menu of a listed item, in the order the entries are shown."""
-    return (_choose_quality_entry(item) + _from_start_entry(item) + _go_to_entries(item) + _follow_entry(item)
-            + _subscribe_entry(item))
+    return (_choose_quality_entry(item) + _from_start_entry(item) + _go_to_entries(item)
+            + _follow_entry(item) + _subscribe_entry(item))
 
 
 # Listed items
@@ -337,11 +340,14 @@ class Plugin:
     def _add(self, url, li, folder):
         xbmcplugin.addDirectoryItem(self.handle, url, li, folder)
 
-    def _add_menu(self, label, url, art, folder=True):
+    def _add_menu(self, label, url, art, folder=True, context_menu=()):
         """A main-menu entry; `art` is a file in resources/media, or a full path."""
         li = xbmcgui.ListItem(label, offscreen=True)
         icon = art if os.path.isabs(art) else _media(art)
-        li.setArt({'icon': icon, 'thumb': icon, 'fanart': _media('fanart.jpg')})
+        li.setArt({'icon': icon, 'thumb': icon, 'poster': icon, 'landscape': icon,
+                   'fanart': _media('fanart.jpg')})
+        if context_menu:
+            li.addContextMenuItems(context_menu)
         self._add(url, li, folder)
 
     def _render_items(self, items):
@@ -389,24 +395,176 @@ class Plugin:
 
     # Routes
     def route_root(self):
-        """The main menu: the TV interface, search, the pages, the account and settings."""
+        """The main menu: the TV interface, search, pages, saved playlists, account and settings."""
         self._add_menu(kodi.string(30005), url_for('tv'),
                        os.path.join(kodi.ADDON_PATH, 'resources', 'tv', 'media', 'icon.png'), folder=False)
         self._add_menu(kodi.string(30004), url_for('search_list'), MENU_ART['search'])
         for page in ('home', 'following', 'categories'):
             self._add_menu(pages.title_of({'page': page}), page_url(page=page), MENU_ART[page])
+        self._add_menu(kodi.string(30126), url_for('playlists'), MENU_ART['playlists'])
         account = auth.active_account()[1]
         self._add_menu(account['name'] if account else kodi.string(30006), url_for('accounts'),
                        MENU_ART['accounts'], folder=False)
         self._add_menu(xbmc.getLocalizedString(SETTINGS), url_for('settings'), MENU_ART['settings'], folder=False)
         self._end()
 
+    def route_playlists(self):
+        """Saved game playlists, grouped by broadcaster."""
+        entries = playlists.channels()
+        if not entries:
+            xbmcgui.Dialog().ok(kodi.string(30126), kodi.string(30195))
+            self._end(False)
+            xbmc.executebuiltin('Container.Update(%s)' % BASE)
+            return
+        avatars = lists.channel_avatars([entry['login'] for entry in entries])
+        for entry in entries:
+            remove = [(kodi.string(30137), 'RunPlugin(%s)' % url_for(
+                'playlist_remove_channel', login=entry['login']))]
+            avatar = avatars.get(entry['login']) or _media(MENU_ART['accounts'])
+            li = xbmcgui.ListItem(entry['channel'], offscreen=True)
+            li.setArt({'icon': avatar, 'thumb': avatar, 'poster': avatar, 'landscape': avatar,
+                       'fanart': _media('fanart.jpg')})
+            li.addContextMenuItems(remove)
+            self._add(url_for('playlist_channel', login=entry['login']), li, True)
+        self._end()
+
+    def route_playlist_channel(self):
+        """A broadcaster's saved game playlists."""
+        login = self.params.get('login', '')
+        entries = playlists.for_channel(login)
+        if not entries:
+            self._notify(kodi.string(30027))
+        art = lists.game_art([entry['game'] for entry in entries])
+        for entry in entries:
+            image = art.get(entry['game']) or _media(MENU_ART['categories'])
+            li = xbmcgui.ListItem(entry['game_title'], offscreen=True)
+            li.setArt({'thumb': image, 'icon': image, 'poster': image, 'fanart': _media('fanart.jpg')})
+            self._add(url_for('playlist_game', login=entry['login'], game=entry['game']), li, True)
+        self._end()
+
+    def route_playlist_game(self):
+        """Every past broadcast for a saved game, across all of the broadcaster's archive pages."""
+        login, game = self.params.get('login', ''), self.params.get('game', '')
+        items = lists.all_channel_game_videos(login, game)
+        entry = next((entry for entry in playlists.for_channel(login) if entry['game'] == game), None)
+        if entry:
+            try:
+                new_ids = playlists.record_seen_videos(login, game, [item['id'] for item in items])
+            except OSError as exc:
+                kodi.log_error('recording playlist episodes failed: %s' % exc)
+                self._notify(kodi.string(30070), error=True)
+                new_ids = None
+            if new_ids:
+                new_id_set = set(new_ids)
+                added = [item for item in items if item['id'] in new_id_set]
+            else:
+                added = []
+            if added:
+                titles = [item['title'] for item in added[:10]]
+                if len(added) > 10:
+                    titles.append(kodi.formatted(30198, len(added) - 10))
+                if len(added) == 1:
+                    message = kodi.formatted(30196, entry['game_title'], titles[0])
+                else:
+                    message = kodi.formatted(30197, len(added), entry['game_title'], '\n'.join(titles))
+                xbmcgui.Dialog().ok(kodi.string(30126), message)
+        if not items:
+            self._notify(kodi.string(30027))
+        self._render_items(items)
+        self._finish()
+
+    def route_playlist_generate(self):
+        """Ask which game to save as a playlist for this broadcaster."""
+        login, channel = self.params.get('login', ''), self.params.get('channel', '')
+        if not login or not channel:
+            kodi.log_error('cannot generate playlists with missing channel details')
+            self._notify(kodi.string(30070), error=True)
+            return
+        games = lists.channel_games(login)
+        if not games:
+            self._notify(kodi.string(30027))
+            return
+        choice = xbmcgui.Dialog().select(kodi.string(30129), [title for _, title, _ in games])
+        if choice < 0:
+            return
+        if choice >= len(games):
+            kodi.log_error('game playlist selection is out of range: %d' % choice)
+            self._notify(kodi.string(30070), error=True)
+            return
+        game, game_title, video_ids = games[choice]
+        try:
+            added = playlists.add_games(login, channel, [(game, game_title)], {game: video_ids})
+        except OSError as exc:
+            kodi.log_error('saving generated playlists failed: %s' % exc)
+            self._notify(kodi.string(30070), error=True)
+            return
+        message = (kodi.formatted(30135, game_title, channel) if added
+                   else kodi.formatted(30136, game_title, channel))
+        xbmcgui.Dialog().ok(kodi.string(30134), message)
+        xbmc.executebuiltin('Container.Refresh')
+
+    def route_playlist_remove_channel(self):
+        """Choose whether to remove all, one or several game playlists for a broadcaster."""
+        login = self.params.get('login', '')
+        entries = playlists.for_channel(login)
+        if not entries:
+            self._notify(kodi.string(30027))
+            return
+        channel = entries[0]['channel']
+        dialog = xbmcgui.Dialog()
+        mode = dialog.select(kodi.string(30137), [kodi.string(30190), kodi.string(30191), kodi.string(30192)])
+        if mode < 0:
+            return
+        if mode == 0:
+            keys = [(entry['login'], entry['game']) for entry in entries]
+            confirmation = kodi.formatted(30138, channel)
+        elif mode == 1:
+            choice = dialog.select(kodi.string(30137), [entry['game_title'] for entry in entries])
+            if choice < 0:
+                return
+            if choice >= len(entries):
+                kodi.log_error('playlist removal selection is out of range: %d' % choice)
+                self._notify(kodi.string(30070), error=True)
+                return
+            entry = entries[choice]
+            keys = [(entry['login'], entry['game'])]
+            confirmation = kodi.formatted(30193, entry['game_title'], channel)
+        elif mode == 2:
+            selected = dialog.multiselect(kodi.string(30137), [entry['game_title'] for entry in entries])
+            if not selected:
+                return
+            indexes = sorted({index for index in selected if isinstance(index, int) and 0 <= index < len(entries)})
+            if not indexes:
+                return
+            keys = [(entries[index]['login'], entries[index]['game']) for index in indexes]
+            confirmation = kodi.formatted(30194, len(keys), channel)
+        else:
+            kodi.log_error('playlist removal mode is out of range: %d' % mode)
+            self._notify(kodi.string(30070), error=True)
+            return
+        if not dialog.yesno(kodi.string(30137), confirmation):
+            return
+        try:
+            removed = playlists.remove_games(keys)
+        except OSError as exc:
+            kodi.log_error('removing playlists failed: %s' % exc)
+            self._notify(kodi.string(30070), error=True)
+            return
+        self._notify(kodi.formatted(30139, removed, channel))
+        xbmc.executebuiltin('Container.Refresh')
+
     def route_page(self):
         """A page (see pages): its shelves, or a notification of why it is empty."""
-        page = pages.load(self.param_json('desc', {'page': 'home'}))
+        desc = self.param_json('desc', {'page': 'home'})
+        page = pages.load(desc)
         if not page['shelves']:
             self._notify(page['message'])
         self._render_page(page)
+        if desc.get('page') == 'channel':
+            login = desc.get('login', '')
+            channel = (page.get('header') or {}).get('channel') or desc.get('title') or login
+            self._add_menu(kodi.string(30134), url_for('playlist_generate', login=login, channel=channel),
+                           MENU_ART['playlists'], folder=False)
         self._finish()
 
     def route_shelf(self):

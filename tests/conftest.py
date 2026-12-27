@@ -49,6 +49,7 @@ def clean_state():
     xbmcaddon.SETTINGS.clear()
     xbmcplugin.reset()
     del xbmcgui.NOTIFICATIONS[:]
+    del xbmcgui.OKS[:]
     del xbmc.BUILTINS[:]
     yield
     shutil.rmtree(xbmcvfs.ROOT, ignore_errors=True)

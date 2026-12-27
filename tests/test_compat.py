@@ -81,4 +81,4 @@ def test_router_lists_an_old_list_address(monkeypatch, user_ids):
 
 def test_router_without_mode_is_the_main_menu():
     router.run(['plugin://plugin.video.twitch/', '1', ''])
-    assert xbmcplugin.ENDED == [True] and len(xbmcplugin.ITEMS) == 7
+    assert xbmcplugin.ENDED == [True] and len(xbmcplugin.ITEMS) == 8
